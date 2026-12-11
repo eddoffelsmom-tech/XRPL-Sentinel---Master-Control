@@ -1,0 +1,122 @@
+import { eq, sql } from "drizzle-orm";
+import { db } from "@/db";
+import { settings } from "@/db/schema";
+import { DEFAULT_LIMITS, type Network, type RiskLimits } from "./risk";
+
+/** Radar tunables. All stored in `sentinel_settings` under key "radar". */
+export interface RadarConfig {
+  sampleS: number; // tick interval
+  windowS: number; // move window for gap detection
+  horizonS: number; // prediction resolution horizon
+  maxLagSamples: number;
+  cexMoveBps: number; // XRP CEX move that can trigger
+  btcMoveBps: number; // BTC move that can trigger
+  gapBps: number; // minimum DEX shortfall
+  cooldownS: number;
+  staleS: number; // feed older than this = not usable
+  minResolved: number; // predictions needed before "edge" can be declared
+  edgeMargin: number;
+  maxJumpPct: number; // glitch filter
+}
+
+export interface DexConfig {
+  currency: string; // hex or 3-letter code
+  issuer: string;
+  minOfferXrp: number; // ignore dust offers when picking top of book
+  servers: string[];
+}
+
+export interface KillState {
+  engaged: boolean;
+  reason: string;
+  ts: string | null;
+}
+
+export interface SettingsShape {
+  feed_mode: "live" | "sim";
+  network: Network;
+  execution_mode: "dry_run";
+  limits: RiskLimits;
+  radar: RadarConfig;
+  dex: DexConfig;
+  cex_sources: string[];
+  kill_switch: KillState;
+}
+
+export const DEFAULTS: SettingsShape = {
+  feed_mode: "live",
+  network: "testnet",
+  execution_mode: "dry_run",
+  limits: DEFAULT_LIMITS,
+  radar: {
+    sampleS: 3,
+    windowS: 60,
+    horizonS: 60,
+    maxLagSamples: 6,
+    cexMoveBps: 20,
+    btcMoveBps: 30,
+    gapBps: 10,
+    cooldownS: 120,
+    staleS: 15,
+    minResolved: 30,
+    edgeMargin: 0.02,
+    maxJumpPct: 5,
+  },
+  dex: {
+    // RLUSD on the XRPL. Override in settings if you prefer another quote asset.
+    currency: "524C555344000000000000000000000000000000",
+    issuer: "rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De",
+    minOfferXrp: 100,
+    servers: ["https://s1.ripple.com:51234/", "https://xrplcluster.com/", "https://s2.ripple.com:51234/"],
+  },
+  cex_sources: ["kraken", "coinbase", "binance"],
+  kill_switch: { engaged: false, reason: "", ts: null },
+};
+
+type Key = keyof SettingsShape;
+const cache = new Map<string, { at: number; value: unknown }>();
+const TTL_MS = 2000;
+
+/** Shallow-merge stored value over defaults so new fields never break old rows. */
+export async function getSetting<K extends Key>(key: K, fresh = false): Promise<SettingsShape[K]> {
+  const hit = cache.get(key);
+  if (!fresh && hit && Date.now() - hit.at < TTL_MS) return hit.value as SettingsShape[K];
+  let value: SettingsShape[K] = DEFAULTS[key];
+  try {
+    const rows = await db.select().from(settings).where(eq(settings.key, key)).limit(1);
+    if (rows[0]) {
+      const stored = rows[0].value;
+      value =
+        stored && typeof stored === "object" && !Array.isArray(stored)
+          ? ({ ...(DEFAULTS[key] as object), ...(stored as object) } as SettingsShape[K])
+          : (stored as SettingsShape[K]);
+    }
+  } catch {
+    // DB hiccup: fall back to the last good value, else defaults (fail-safe for kill switch handled by caller)
+    if (hit) return hit.value as SettingsShape[K];
+  }
+  cache.set(key, { at: Date.now(), value });
+  return value;
+}
+
+export async function setSetting<K extends Key>(key: K, value: SettingsShape[K]): Promise<void> {
+  await db
+    .insert(settings)
+    .values({ key, value: value as unknown as object })
+    .onConflictDoUpdate({
+      target: settings.key,
+      set: { value: value as unknown as object, version: sqlIncrement(), updatedAt: new Date() },
+    });
+  cache.delete(key);
+}
+
+function sqlIncrement() {
+  return sql`${settings.version} + 1`;
+}
+
+/** Env wins over stored feed_mode so a host operator can force sim/live. */
+export async function feedMode(): Promise<"live" | "sim"> {
+  const env = process.env.SENTINEL_FEED_MODE;
+  if (env === "sim" || env === "live") return env;
+  return getSetting("feed_mode");
+}

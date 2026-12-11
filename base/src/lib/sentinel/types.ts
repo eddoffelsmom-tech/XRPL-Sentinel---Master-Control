@@ -1,0 +1,75 @@
+import type { EdgeReport } from "./radar-math";
+
+export interface FeedHealth {
+  mode: "live" | "sim";
+  cex: {
+    lastOkAt: number | null;
+    lastChangeAt: number | null;
+    lastError: string | null;
+    source: string | null;
+    consecutiveErrors: number;
+  };
+  dex: {
+    lastOkAt: number | null;
+    lastChangeAt: number | null;
+    ledgerIndex: number | null;
+    ledgerAdvancedAt: number | null;
+    lastError: string | null;
+    server: string | null;
+    consecutiveErrors: number;
+  };
+  glitchRejected: number;
+}
+
+export interface LagInfo {
+  lagS: number;
+  corr: number;
+  n: number;
+}
+
+export interface RadarSignal {
+  ts: number;
+  source: "cex_xrp" | "cex_btc";
+  direction: 1 | -1;
+  leaderMoveBps: number;
+  gapBps: number;
+  actionable: boolean;
+}
+
+export interface RadarSnapshot {
+  ts: number;
+  mode: "live" | "sim";
+  simulated: boolean;
+  status: "warming" | "stale" | "live";
+  prices: {
+    btc: number | null;
+    xrp: number | null;
+    dex: number | null;
+    dexBid: number | null;
+    dexAsk: number | null;
+    dexSpreadBps: number | null;
+  };
+  moves: { windowS: number; btcBps: number; xrpBps: number; dexBps: number } | null;
+  leadLag: { xrp: LagInfo | null; btc: LagInfo | null };
+  edge: EdgeReport;
+  pending: number;
+  lastSignal: RadarSignal | null;
+  spark: { xrp: number[]; dex: number[] };
+  health: FeedHealth;
+}
+
+export type Level = "ok" | "warn" | "down";
+
+export interface FeedStatus {
+  level: Level;
+  code: string;
+  detail: string;
+}
+
+export interface WatchdogSnapshot {
+  ts: number;
+  overall: Level;
+  feeds: { cex: FeedStatus; dex: FeedStatus };
+  organs: { id: string; name: string; level: Level; detail: string; restarts: number }[];
+  db: Level;
+}
