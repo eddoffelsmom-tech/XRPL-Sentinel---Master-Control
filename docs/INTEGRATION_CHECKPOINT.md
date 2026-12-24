@@ -2,9 +2,30 @@
 
 - **Branch:** `pass/xrpl-integration-20261222`
 - **Gate 1:** completed in commit `90f96d1`.
-- **Gate 2:** completed by the current branch tip; core, read-only module stubs, and operational checks are on this branch.
-- **Branch tip:** this Gate 2 completion commit; do not merge it to `main` as part of this gate.
-- **Files changed:** see the Gate 2 commit file list. Gate 1 previously changed `base/package.json`, `base/src/db/schema.ts`, and this checkpoint.
+- **Gate 2 implementation commit:** `fea38bfaaa1369b743a87592816f285ebe88fe90`.
+- **Branch tip note:** Gate 2 implementation is committed on this branch; this checkpoint inventory is a follow-up documentation commit. Do not merge to `main` as part of this gate.
+- **Gate 2 files changed:**
+  - `base/.gitignore`
+  - `base/src/lib/sentinel/audit-export.ts`
+  - `base/src/lib/sentinel/hub.ts`
+  - `base/src/lib/sentinel/log.ts`
+  - `base/src/lib/sentinel/organs/deferred.ts`
+  - `base/src/lib/sentinel/organs/registry.ts`
+  - `base/src/lib/sentinel/organs/watchdog.ts`
+  - `base/src/lib/sentinel/paths.ts`
+  - `base/src/lib/sentinel/secrets/file-store.ts`
+  - `base/src/lib/sentinel/secrets/index.ts`
+  - `base/src/lib/sentinel/secrets/native-store.ts`
+  - `base/src/lib/sentinel/secrets/types.ts`
+  - `base/src/lib/sentinel/snapshot.ts`
+  - `base/src/lib/sentinel/types.ts`
+  - `base/src/lib/sentinel/watchdog-logic.ts`
+  - `base/tests/audit-export.test.ts`
+  - `base/tests/invariants.test.ts`
+  - `base/tests/registry.test.ts`
+  - `base/tests/watchdog.test.ts`
+  - `docs/INTEGRATION_CHECKPOINT.md`
+- Gate 1 previously changed `base/package.json` and `base/src/db/schema.ts`.
 - **Policy:** dry-run only. Live signing, live autotrade, and live maker are forbidden and remain disabled.
 - **Audit invariant:** `sentinel_trade_log` is append-only. Bootstrap/db-init must retain the database trigger that rejects UPDATE and DELETE; this schema declaration does not replace that trigger.
 
