@@ -1,10 +1,12 @@
-# XRPL Integration Checkpoint — Gate 2
+# XRPL Integration Checkpoint — Gate 3 Safe Pass
 
 - **Branch:** `pass/xrpl-integration-20261222`
 - **Gate 1:** completed in commit `90f96d1`.
 - **Gate 2 implementation commit:** `fea38bfaaa1369b743a87592816f285ebe88fe90`.
 - **Gate 2 checkpoint inventory commit:** `9b1d51e58a0c21f3616887363a1b5bef6e63392b`.
-- **Branch tip note:** Gate 2 implementation and checkpoint are committed after Gate 1 on this branch. The current branch tip is the checkpoint update containing this note; confirm its exact SHA from the branch ref. Do not merge to `main` as part of this gate.
+- **Gate 2 validation-status commit:** `54c91cb142c620be210ffbf3f04c20d8f3cea4b8`.
+- **Gate 3 safe pass:** documentation-only; the tip will be this commit on the branch. `main` remains untouched and no pull request is opened.
+- **Files changed in this pass:** `docs/INTEGRATION_CHECKPOINT.md`, `docs/HANDOFF.md`, `docs/USER_GUIDE.md`.
 - **Gate 2 files changed:**
   - `base/.gitignore`
   - `base/src/lib/sentinel/audit-export.ts`
@@ -35,23 +37,28 @@
 - Canonical event bus import path remains `eventbus.ts`; no `bus.ts` or `event-bus.ts` aliases were introduced.
 - Logging is centralized through the redacting logger, which writes bounded rotated local logs and process streams without direct `console.*` calls.
 - Gateway retains `DryRunSigner` as its default. No live signer implementation or live execution path was enabled.
-- Hub registers each of the 10 organs once. Watchdog, notifier, and radar retain their base implementations; autotrade, recipes, portfolio, maker, scanner, learner, and briefing are compile-safe deferred stubs. The first, second, and maker stubs are disabled; the data-oriented stubs only publish deferred read-only status via `/api/state`.
+- Hub registers each of the 10 organs once: watchdog, notifier, radar have base implementations; autotrade, recipes, portfolio, maker, scanner, learner, and briefing remain deferred/disabled registry stubs. No organ replacement or runtime behavior change is part of this Gate 3 safe pass.
 - Group-d OS-native and encrypted-file secret-store provider patterns were added. Secret values are not logged or committed.
 - Watchdog now checks data/log/backup disk space, log write stalls, backup marker age, and secret-store protection status.
 - A read-only audit CSV serializer was added as a server-side library helper; no export route was created.
 - Existing invariants were preserved and tightened; focused watchdog/export tests were added.
-- **Tests:** not run. Dependency installation was blocked by the workspace authorization gate. Static checks completed: no `console.*` in `base/src/lib/sentinel/**`, no forbidden API route names, canonical `eventbus.ts` without `bus.ts`/`event-bus.ts` aliases, and `git diff --check` clean.
+- **Tests status:** unknown for this docs-only pass; no tests were run. Gate 2 checkpoint noted tests were not run because dependency installation was blocked. Re-run after installing dependencies in `base/`.
 
-## What remains
+## Gate 3 safe pass
 
-- Full autotrade, recipes, portfolio, maker, scanner, learner, and briefing organ bodies.
-- Bootstrap/db-init merge or database migration beyond the existing append-only trigger.
-- Console wiring beyond the protected `/api/state` snapshot.
-- Live signing and all live trading remain forbidden and disabled.
-- No PR to `main` was opened; `main` is not a target for this work.
-- `group-a`, `group-b`, `group-c`, and `group-d` remain side-by-side and untouched.
-- Lockfiles were not edited. Gate 1 added `xrpl`; run the selected package manager's install in `base/` to update the lockfile.
+- Documentation only: setup instructions, dry-run/live status, operational handoff, and checkpoint were clarified.
+- Organs remain deferred/disabled as listed above. No organ code was changed.
+- Future organ bodies are ready for human review before implementation.
+- Existing dashboard continues to use the protected, read-only `/api/state` route.
+- Dry-run only. Live signing, autotrade, and maker remain not enabled.
+- `sentinel_trade_log` remains append-only; bootstrap/db-init must retain its UPDATE/DELETE-rejecting trigger.
 
-## Next: Gate 3
+## Remaining for future gates
 
-Review the operational contract and remaining stubs, then add the full read-only portfolio/scanner/learner/briefing implementations and console integration in separately reviewed changes. Preserve dry-run-only operation, the append-only audit trigger, web isolation, single organ registration, and the prohibition on routes containing sign, submit, trade, order, execute, or swap. Do not enable live signing, autotrade, or maker.
+- Full autotrade, recipes, portfolio, maker, scanner, learner, and briefing organs.
+- Any bootstrap/database integration beyond the existing append-only trigger.
+- Additional console wiring.
+- Tests have not been run for this documentation pass; verify after dependencies are installed.
+- Keep `group-a`, `group-b`, `group-c`, and `group-d` present. Lockfiles remain untouched.
+
+No live route or live execution path may be added. Preserve web isolation, single organ registration, and the prohibition on route names containing sign, submit, trade, order, execute, or swap.
