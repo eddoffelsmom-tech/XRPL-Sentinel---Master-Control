@@ -72,4 +72,10 @@ export interface WatchdogSnapshot {
   feeds: { cex: FeedStatus; dex: FeedStatus };
   organs: { id: string; name: string; level: Level; detail: string; restarts: number }[];
   db: Level;
+  ops: {
+    disks: { label: string; level: Level; freeBytes: number; totalBytes: number; freePct: number; detail: string }[];
+    logs: { level: Level; ageS: number | null; detail: string };
+    backup: { level: Level; status: "ok" | "due" | "overdue" | "never"; ageDays: number | null; detail: string };
+    secrets: { level: Level; backend: string; strength: string };
+  };
 }

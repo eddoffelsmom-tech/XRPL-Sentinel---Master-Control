@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { classifyFeeds, organTaskLevel } from "../src/lib/sentinel/watchdog-logic";
+import {
+  classifyFeeds,
+  evaluateBackup,
+  evaluateDisk,
+  evaluateLogStall,
+  organTaskLevel,
+  parseBackupMarker,
+} from "../src/lib/sentinel/watchdog-logic";
 import type { FeedHealth } from "../src/lib/sentinel/types";
 
 const NOW = 1_000_000;
@@ -45,5 +52,26 @@ describe("organTaskLevel", () => {
     expect(organTaskLevel({ intervalMs: 3000, lastBeat: NOW - 1000, restarts: 0, state: "running" }, NOW).level).toBe("ok");
     expect(organTaskLevel({ intervalMs: 3000, lastBeat: NOW - 120_000, restarts: 0, state: "running" }, NOW).level).toBe("warn");
     expect(organTaskLevel({ intervalMs: 3000, lastBeat: NOW, restarts: 2, state: "backoff" }, NOW).level).toBe("warn");
+  });
+});
+
+describe("operational checks", () => {
+  it("raises disk levels on relative or absolute low-space thresholds", () => {
+    const thresholds = { warnFreePct: 15, downFreePct: 5, warnFreeBytes: 1024, downFreeBytes: 256 };
+    expect(evaluateDisk(400, 10_000, thresholds).level).toBe("down");
+    expect(evaluateDisk(2_000, 10_000, thresholds).level).toBe("ok");
+  });
+
+  it("detects log stalls and gives a missing file a startup grace period", () => {
+    expect(evaluateLogStall({ nowMs: NOW, mtimeMs: null, uptimeS: 10, stallS: 60, newFileErrors: 0 }).level).toBe("ok");
+    expect(evaluateLogStall({ nowMs: NOW, mtimeMs: NOW - 121_000, uptimeS: 180, stallS: 120, newFileErrors: 0 }).level).toBe("down");
+    expect(evaluateLogStall({ nowMs: NOW, mtimeMs: NOW, uptimeS: 180, stallS: 120, newFileErrors: 1 }).level).toBe("down");
+  });
+
+  it("parses backup markers and warns when backups are due", () => {
+    const marker = parseBackupMarker(JSON.stringify({ at: NOW - 8 * 86_400_000, file: "backup.tar" }));
+    expect(marker?.file).toBe("backup.tar");
+    expect(evaluateBackup(marker, NOW).status).toBe("due");
+    expect(evaluateBackup(null, NOW).status).toBe("never");
   });
 });

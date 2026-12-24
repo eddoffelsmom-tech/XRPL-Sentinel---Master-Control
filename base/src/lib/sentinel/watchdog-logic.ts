@@ -59,3 +59,98 @@ export function organTaskLevel(task: { intervalMs: number; lastBeat: number; res
   if (task.state === "backoff") return { level: "warn" as const, detail: "recovering (backoff)" };
   return { level: "ok" as const, detail: task.restarts ? `${task.restarts} restarts` : "healthy" };
 }
+
+export interface DiskThresholds {
+  warnFreePct: number;
+  downFreePct: number;
+  warnFreeBytes: number;
+  downFreeBytes: number;
+}
+
+export interface DiskVerdict {
+  level: FeedStatus["level"];
+  freePct: number;
+  detail: string;
+}
+
+export function evaluateDisk(freeBytes: number, totalBytes: number, thresholds: DiskThresholds): DiskVerdict {
+  if (!(totalBytes > 0) || !(freeBytes >= 0)) return { level: "warn", freePct: 0, detail: "disk size unavailable" };
+  const freePct = (freeBytes / totalBytes) * 100;
+  const detail = `${Math.round(freeBytes / 1024 / 1024)} MiB free (${freePct.toFixed(1)}%)`;
+  if (freePct < thresholds.downFreePct || freeBytes < thresholds.downFreeBytes) {
+    return { level: "down", freePct, detail };
+  }
+  if (freePct < thresholds.warnFreePct || freeBytes < thresholds.warnFreeBytes) {
+    return { level: "warn", freePct, detail };
+  }
+  return { level: "ok", freePct, detail };
+}
+
+export interface LogStallInput {
+  nowMs: number;
+  mtimeMs: number | null;
+  uptimeS: number;
+  stallS: number;
+  newFileErrors: number;
+}
+
+export function evaluateLogStall(input: LogStallInput): { level: FeedStatus["level"]; ageS: number | null; detail: string } {
+  if (input.newFileErrors > 0) {
+    return { level: "down", ageS: null, detail: `${input.newFileErrors} log write error(s) since last check` };
+  }
+  if (input.mtimeMs === null) {
+    return input.uptimeS < input.stallS
+      ? { level: "ok", ageS: null, detail: "log file not created yet (starting up)" }
+      : { level: "down", ageS: null, detail: "log file missing" };
+  }
+  const ageS = Math.max(0, Math.round((input.nowMs - input.mtimeMs) / 1000));
+  if (ageS > input.stallS) return { level: "down", ageS, detail: `no log writes for ${ageS}s (limit ${input.stallS}s)` };
+  if (ageS > input.stallS * 0.6) return { level: "warn", ageS, detail: `last log write ${ageS}s ago` };
+  return { level: "ok", ageS, detail: `last log write ${ageS}s ago` };
+}
+
+export interface BackupMarker {
+  at: number;
+  file: string;
+  bytes: number;
+}
+
+export function parseBackupMarker(raw: string | null): BackupMarker | null {
+  if (!raw) return null;
+  try {
+    const value = JSON.parse(raw) as Record<string, unknown>;
+    const at = typeof value.at === "string" ? Date.parse(value.at) : typeof value.at === "number" ? value.at : NaN;
+    if (!Number.isFinite(at)) return null;
+    return {
+      at,
+      file: typeof value.dir === "string" ? value.dir : typeof value.file === "string" ? value.file : "",
+      bytes: typeof value.bytes === "number" ? value.bytes : 0,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export interface BackupVerdict {
+  level: FeedStatus["level"];
+  status: "ok" | "due" | "overdue" | "never";
+  ageDays: number | null;
+  detail: string;
+}
+
+export function evaluateBackup(
+  marker: BackupMarker | null,
+  nowMs: number,
+  intervalDays = 7,
+  overdueFactor = 2,
+): BackupVerdict {
+  if (!marker) return { level: "warn", status: "never", ageDays: null, detail: "no backup marker found" };
+  const ageDays = (nowMs - marker.at) / 86_400_000;
+  if (ageDays >= intervalDays * overdueFactor) {
+    return { level: "down", status: "overdue", ageDays, detail: `last backup ${ageDays.toFixed(1)} days ago — overdue` };
+  }
+  if (ageDays >= intervalDays) {
+    return { level: "warn", status: "due", ageDays, detail: `last backup ${ageDays.toFixed(1)} days ago — due` };
+  }
+  return { level: "ok", status: "ok", ageDays: Math.max(0, ageDays), detail: `last backup ${ageDays.toFixed(1)} days ago` };
+}

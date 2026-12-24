@@ -26,6 +26,12 @@ export async function buildState(authMode: "token" | "open") {
     now: Date.now(),
     authMode,
     hub: { startedAt: hub.startedAt, organs: hub.organs().map((o) => ({ id: o.id, name: o.name, description: o.description })) },
+    modules: Object.fromEntries(
+      ["autotrade", "recipes", "portfolio", "maker", "scanner", "learner", "briefing"].map((id) => [
+        id,
+        hub.getState(`organ:${id}`) ?? null,
+      ]),
+    ),
     radar: hub.getState<RadarSnapshot>("radar") ?? null,
     watchdog: hub.getState<WatchdogSnapshot>("watchdog") ?? null,
     risk: { kill, limits: parseLimits(limitsRaw), usage, network, executionMode: execMode, mainnetAllowedByHost: process.env.SENTINEL_ALLOW_MAINNET === "1" },

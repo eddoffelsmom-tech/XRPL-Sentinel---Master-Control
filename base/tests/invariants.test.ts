@@ -28,7 +28,6 @@ describe("safety invariants", () => {
   });
   it("lib/sentinel never uses console.* directly (everything goes through the redacting logger)", () => {
     for (const f of code("src/lib/sentinel")) {
-      if (f.endsWith("log.ts")) continue;
       expect(src(f), f).not.toMatch(/console\.(log|warn|error|info|debug)/);
     }
   });
