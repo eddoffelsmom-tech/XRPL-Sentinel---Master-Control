@@ -3,7 +3,8 @@
 - **Branch:** `pass/xrpl-integration-20261222`
 - **Gate 1:** completed in commit `90f96d1`.
 - **Gate 2 implementation commit:** `fea38bfaaa1369b743a87592816f285ebe88fe90`.
-- **Branch tip note:** Gate 2 implementation is committed on this branch; this checkpoint inventory is a follow-up documentation commit. Do not merge to `main` as part of this gate.
+- **Gate 2 checkpoint inventory commit:** `9b1d51e58a0c21f3616887363a1b5bef6e63392b`.
+- **Branch tip note:** Gate 2 implementation and checkpoint are committed after Gate 1 on this branch. The current branch tip is the checkpoint update containing this note; confirm its exact SHA from the branch ref. Do not merge to `main` as part of this gate.
 - **Gate 2 files changed:**
   - `base/.gitignore`
   - `base/src/lib/sentinel/audit-export.ts`
@@ -39,6 +40,7 @@
 - Watchdog now checks data/log/backup disk space, log write stalls, backup marker age, and secret-store protection status.
 - A read-only audit CSV serializer was added as a server-side library helper; no export route was created.
 - Existing invariants were preserved and tightened; focused watchdog/export tests were added.
+- **Tests:** not run. Dependency installation was blocked by the workspace authorization gate. Static checks completed: no `console.*` in `base/src/lib/sentinel/**`, no forbidden API route names, canonical `eventbus.ts` without `bus.ts`/`event-bus.ts` aliases, and `git diff --check` clean.
 
 ## What remains
 
