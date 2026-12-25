@@ -87,7 +87,7 @@ export default function Dashboard({ authMode }: { authMode: "token" | "open" }) 
 
   if (!s) return <main className="grid min-h-screen place-items-center text-slate-500">{err || "Loading Sentinel…"}</main>;
 
-  const r = s.radar, w = s.watchdog, risk = s.risk;
+  const r = s.radar, w = s.watchdog, risk = s.risk, modules = s.modules ?? {};
   const now = s.now as number;
   const edge = r?.edge;
   const verdictTone = edge?.verdict === "edge" ? "ok" : edge?.verdict === "no_edge" ? "warn" : "mute";
@@ -180,6 +180,76 @@ export default function Dashboard({ authMode }: { authMode: "token" | "open" }) 
           </div>
         </Card>
       </div>
+
+      <section className="space-y-3">
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-400">Current read-only snapshots</h2>
+        <div className="grid gap-4 md:grid-cols-2">
+          <Card title="Portfolio" right={<Badge t={modules.portfolio ? "ok" : "mute"}>{modules.portfolio ? "snapshot" : "no snapshot"}</Badge>}>
+            {modules.portfolio ? (
+              <>
+                <div className="grid grid-cols-2 gap-3">
+                  <Stat label="Watched accounts" value={modules.portfolio.aggregate?.blended?.accounts ?? modules.portfolio.accounts?.length ?? 0} />
+                  <Stat label="Total XRP" value={fmt(modules.portfolio.aggregate?.blended?.totalXrp, 4)} />
+                  <Stat label="Watch XRP" value={fmt(modules.portfolio.aggregate?.watch?.totalXrp, 4)} />
+                  <Stat label="Slot XRP" value={fmt(modules.portfolio.aggregate?.slots?.totalXrp, 4)} />
+                </div>
+                {modules.portfolio.note && <p className="mt-3 text-xs text-slate-500">{modules.portfolio.note}</p>}
+                <p className="mt-2 text-xs text-slate-500">{modules.portfolio.aggregate?.byAsset?.length ?? 0} asset groups · as of {ago(modules.portfolio.ts, now)} ago</p>
+              </>
+            ) : <p className="text-sm text-slate-500">No portfolio snapshot is available.</p>}
+          </Card>
+
+          <Card title="Scanner" right={<Badge t={modules.scanner ? "info" : "mute"}>{modules.scanner?.ranked?.length ?? 0} ranked</Badge>}>
+            {modules.scanner?.ranked?.length ? (
+              <ul className="space-y-2 text-sm">
+                {modules.scanner.ranked.slice(0, 5).map((row: S) => (
+                  <li key={row.key} className="flex items-start justify-between gap-3">
+                    <span className="text-slate-200">{row.rank}. {row.label}</span>
+                    <span className="text-right text-xs text-slate-400">score {fmt(row.score, 4)} · spread {row.spreadBps == null ? "—" : `${fmt(row.spreadBps, 1)} bps`}{row.flag ? ` · ${row.flag}` : ""}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="text-sm text-slate-500">{modules.scanner?.note ?? "No scanner snapshot is available."}</p>}
+            {modules.scanner?.asOf && <p className="mt-2 text-xs text-slate-600">As of {ago(modules.scanner.asOf, now)} ago</p>}
+          </Card>
+
+          <Card title="Learner" right={<Badge t={modules.learner?.gateOpen ? "ok" : "mute"}>{modules.learner?.gateOpen ? "gate open" : "gate closed"}</Badge>}>
+            {modules.learner ? (
+              <>
+                <div className="grid grid-cols-2 gap-3">
+                  <Stat label="Active model" value={modules.learner.active ? `v${modules.learner.active.version}` : "none"} />
+                  <Stat label="Status" value={modules.learner.status ?? "—"} />
+                  <Stat label="Labelled" value={modules.learner.data?.labelled ?? 0} />
+                  <Stat label="Unresolved" value={modules.learner.data?.unresolved ?? 0} />
+                </div>
+                <p className="mt-3 text-xs text-slate-500">{modules.learner.data?.lastTrainNote ?? "No learner status available."}</p>
+              </>
+            ) : <p className="text-sm text-slate-500">No learner snapshot is available.</p>}
+          </Card>
+
+          <Card title="Briefing" right={<Badge t={modules.briefing ? "info" : "mute"}>{modules.briefing?.sources?.length ?? 0} sources</Badge>}>
+            {modules.briefing?.highlights?.length ? (
+              <ul className="space-y-2 text-sm">
+                {modules.briefing.highlights.map((item: S) => (
+                  <li key={`${item.source}:${item.title}`}>
+                    <div className="text-slate-200">{item.title}</div>
+                    <div className="text-xs text-slate-500">{item.detail}</div>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="text-sm text-slate-500">{modules.briefing?.note ?? "No briefing snapshot is available."}</p>}
+            {modules.briefing && <p className="mt-2 text-xs text-slate-600">Predictability: {modules.briefing.predictability?.state ?? "unavailable"}</p>}
+          </Card>
+
+          <Card title="Execution organs" right={<Badge t="mute">read-only</Badge>}>
+            <dl className="grid grid-cols-3 gap-3 text-sm">
+              <div><dt className="text-slate-500">Autotrade</dt><dd className="text-slate-300">disabled</dd></div>
+              <div><dt className="text-slate-500">Recipes</dt><dd className="text-slate-300">disabled</dd></div>
+              <div><dt className="text-slate-500">Maker</dt><dd className="text-slate-300">disabled</dd></div>
+            </dl>
+          </Card>
+        </div>
+      </section>
 
       <Card title="Alerts" right={<span className="text-xs text-slate-500">{s.alerts.length} recent</span>}>
         {s.alerts.length === 0 ? <p className="text-sm text-slate-500">No alerts yet. The radar stays quiet unless a CEX move leaves the DEX behind.</p> : (

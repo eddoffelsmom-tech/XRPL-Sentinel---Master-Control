@@ -7,6 +7,7 @@
 - **Gate 2 validation-status commit:** `54c91cb142c620be210ffbf3f04c20d8f3cea4b8`.
 - **Gate 3 safe pass:** prior documentation-only checkpoint. `main` remains untouched and no pull request is opened.
 - **Current status:** portfolio, scanner, learner, and briefing are integrated as read-only organs. Autotrade, recipes, and maker remain deferred; execution remains dry-run only.
+- **Dashboard:** wired to the existing `/api/state` snapshots for watchdog, radar, portfolio, scanner, learner, and briefing. Autotrade, recipes, and maker display only as disabled.
 - **Files changed in the portfolio pass:** `base/src/lib/sentinel/organs/portfolio.ts`, `base/src/lib/sentinel/portfolio-math.ts`, `base/src/lib/sentinel/organs/registry.ts`, `base/src/lib/sentinel/settings.ts`, `base/src/lib/sentinel/types.ts`, `base/tests/registry.test.ts`, and `docs/INTEGRATION_CHECKPOINT.md`.
 - **Gate 2 files changed:**
   - `base/.gitignore`
@@ -82,11 +83,16 @@
 - With no source snapshots available, it publishes an empty briefing. Predictability remains quiet unless the current learner snapshot has an active, open-gate, recent passed call.
 - The organ adds no signer, submission, or execution path. Autotrade, recipes, and maker remain deferred.
 
+## Read-only dashboard
+
+- The existing lowercase dashboard now displays the current `/api/state` watchdog, radar, portfolio, scanner, learner, and briefing snapshots.
+- `/api/state` maps the existing Hub snapshot keys for portfolio, scanner, learner, and briefing; no additional backend or route was added.
+- Autotrade, recipes, and maker are shown only as disabled. No execution controls were added; execution organs remain deferred and dry-run remains on.
+
 ## Remaining for future gates
 
 - Full autotrade, recipes, and maker organs.
 - Any bootstrap/database integration beyond the existing append-only trigger.
-- Additional console wiring.
 - Scanner, learner, briefing, and portfolio tests should be run from `base/`.
 - Keep `group-a`, `group-b`, `group-c`, and `group-d` present. Lockfiles remain untouched.
 
