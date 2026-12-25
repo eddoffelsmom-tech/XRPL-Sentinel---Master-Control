@@ -148,3 +148,23 @@ export interface LearnerSnapshot {
   latest: { predictionId: number; ts: number; probability: number | null; decision: string; reason: string } | null;
   threshold: number;
 }
+
+export interface BriefingSnapshot {
+  asOf: number;
+  context: { assets: string[]; held: string[] };
+  highlights: Array<{ source: string; title: string; detail: string; asOf: number }>;
+  sources: Array<{ source: string; asOf: number; status: string }>;
+  predictability: {
+    state: "ready" | "quiet" | "no_model" | "stale";
+    probability: number | null;
+    rawProbability: number | null;
+    n: number | null;
+    wfHitRate: number | null;
+    wilsonLow: number | null;
+    baseline: number | null;
+    modelVersion: number | null;
+    signalAgeS: number | null;
+    note: string;
+  };
+  note: string;
+}
