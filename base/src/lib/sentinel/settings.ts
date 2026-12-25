@@ -35,6 +35,25 @@ export interface PortfolioConfig {
   driftWarnPct: number;
 }
 
+export interface ScannerCandidate {
+  currency: string;
+  issuer: string;
+  label: string;
+  verified: boolean;
+}
+
+export interface ScannerConfig {
+  enabled: boolean;
+  staggerS: number;
+  candidates: ScannerCandidate[];
+  depthBps: number;
+  blowoutMult: number;
+  blowoutMinAddBps: number;
+  tightenMult: number;
+  historyN: number;
+  flagCooldownS: number;
+}
+
 export interface KillState {
   engaged: boolean;
   reason: string;
@@ -48,6 +67,7 @@ export interface SettingsShape {
   limits: RiskLimits;
   radar: RadarConfig;
   portfolio: PortfolioConfig;
+  scanner: ScannerConfig;
   dex: DexConfig;
   cex_sources: string[];
   kill_switch: KillState;
@@ -79,6 +99,23 @@ export const DEFAULTS: SettingsShape = {
     stable: [{ currency: "RLUSD", issuer: "rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De" }],
     concentrationWarn: 0.6,
     driftWarnPct: 5,
+  },
+  scanner: {
+    enabled: true,
+    staggerS: 20,
+    depthBps: 100,
+    blowoutMult: 3,
+    blowoutMinAddBps: 30,
+    tightenMult: 0.5,
+    historyN: 60,
+    flagCooldownS: 1800,
+    candidates: [
+      { currency: "524C555344000000000000000000000000000000", issuer: "rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De", label: "RLUSD", verified: true },
+      { currency: "USD", issuer: "rvYAfWj5gh67oV6fW32ZzP3Aw4Eubs59B", label: "USD (Bitstamp)", verified: true },
+      { currency: "534F4C4F00000000000000000000000000000000", issuer: "rsoLo2S1kiGeCcn6hCUXVrCpGMWLrRrLZz", label: "SOLO", verified: true },
+      { currency: "EUR", issuer: "rhub8VRN55s94qWKDv6jmDy1pUykJzF3wq", label: "EUR (GateHub)", verified: true },
+      { currency: "BTC", issuer: "rchGBxcD1A1C2tdxF6papQYZ8kjRKMYcL", label: "BTC (Bitstamp)", verified: true },
+    ],
   },
   dex: {
     // RLUSD on the XRPL. Override in settings if you prefer another quote asset.

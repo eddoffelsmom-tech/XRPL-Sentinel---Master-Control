@@ -3,6 +3,7 @@ import { DeferredOrgan } from "./deferred";
 import { NotifierOrgan } from "./notifier";
 import { PortfolioOrgan } from "./portfolio";
 import { RadarOrgan } from "./radar";
+import { ScannerOrgan } from "./scanner";
 import { WatchdogOrgan } from "./watchdog";
 
 /** One authoritative registration list; deferred organs expose no execution APIs. */
@@ -15,7 +16,7 @@ export function createOrganRegistry(): Organ[] {
     new DeferredOrgan("recipes", "Recipes", "Deferred; execution recipes are not active.", "disabled"),
     new PortfolioOrgan(),
     new DeferredOrgan("maker", "Maker", "Deferred; live maker is disabled.", "disabled"),
-    new DeferredOrgan("scanner", "Scanner", "Deferred read-only scanner snapshot.", "read-only"),
+    new ScannerOrgan(),
     new DeferredOrgan("learner", "Learner", "Deferred read-only learner snapshot.", "read-only"),
     new DeferredOrgan("briefing", "Briefing", "Deferred read-only briefing snapshot.", "read-only"),
   ];

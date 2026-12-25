@@ -88,3 +88,27 @@ export interface PortfolioSnapshot {
   aggregate: PortfolioAggregate;
   note?: string;
 }
+
+export interface ScanRow {
+  key: string;
+  label: string;
+  rank: number;
+  score: number;
+  components: { spread: number; depth: number; amm: number; recency: number; verify: number };
+  spreadBps: number | null;
+  medianSpreadBps: number | null;
+  depthXrp: number | null;
+  amm: { exists: boolean; tvlXrp: number | null; feeBps: number | null; devBps: number | null } | null;
+  verification: { allowlisted: boolean; domain: boolean; frozen: boolean };
+  ageS: number | null;
+  flag: "blowout" | "tightening" | null;
+  observations: number;
+  error: string | null;
+}
+
+export interface ScannerSnapshot {
+  asOf: number;
+  ranked: ScanRow[];
+  nextKey: string | null;
+  note: string;
+}
