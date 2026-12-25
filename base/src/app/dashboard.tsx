@@ -262,6 +262,10 @@ export default function Dashboard({ authMode }: { authMode: "token" | "open" }) 
                 <dt className="text-slate-500">Autotrade</dt>
                 <dd className="text-slate-300">{modules.autotrade?.status ?? "deferred"} · {modules.autotrade?.mode ?? "dry-run"}</dd>
                 {modules.autotrade?.note && <dd className="mt-1 text-xs text-slate-500">{modules.autotrade.note}</dd>}
+                <dd className="mt-2 text-xs text-slate-400">
+                  Market: {modules.autotrade?.plan?.market ?? "—"} · Score: {fmt(modules.autotrade?.plan?.score, 4)} · Spread: {modules.autotrade?.plan?.spreadBps == null ? "—" : `${fmt(modules.autotrade.plan.spreadBps, 1)} bps`}
+                </dd>
+                <dd className="mt-1 text-xs text-slate-500">{modules.autotrade?.plan?.reason ?? "No scanner row."}</dd>
               </div>
               <div><dt className="text-slate-500">Maker</dt><dd className="text-slate-300">disabled</dd></div>
             </dl>

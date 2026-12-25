@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AUTOTRADE_SNAPSHOT, AutotradeOrgan } from "../src/lib/sentinel/organs/autotrade";
+import { AutotradeOrgan, buildAutotradeSnapshot } from "../src/lib/sentinel/organs/autotrade";
 import { buildBriefingSnapshot, emptyBriefingSnapshot } from "../src/lib/sentinel/briefing-summary";
 import { BriefingOrgan } from "../src/lib/sentinel/organs/briefing";
 import { DeferredOrgan } from "../src/lib/sentinel/organs/deferred";
@@ -67,6 +67,13 @@ describe("organ registry", () => {
 
   it("publishes a deferred dry-run-only autotrade status", async () => {
     const state = new Map<string, unknown>();
+    state.set("organ:scanner", {
+      asOf: 123,
+      ranked: [{ label: "RLUSD", score: 0.8, spreadBps: 12.5 }],
+      nextKey: null,
+      note: "read-only",
+    });
+    state.set("portfolio", { aggregate: { blended: { totalXrp: 100 } } });
     const autotrade = new AutotradeOrgan();
     autotrade.attach({
       bus: new EventBus(),
@@ -77,7 +84,41 @@ describe("organ registry", () => {
     } satisfies HubApi);
 
     await autotrade.start();
-    expect(state.get("organ:autotrade")).toEqual(AUTOTRADE_SNAPSHOT);
+    expect(state.get("organ:autotrade")).toEqual({
+      status: "deferred",
+      mode: "dry-run",
+      enabled: false,
+      note: "Execution is deferred. This organ publishes status only and cannot be armed or run.",
+      plan: {
+        market: "RLUSD",
+        score: 0.8,
+        spreadBps: 12.5,
+        action: "none",
+        reason: "Watch only. Top market is recorded. Nothing will be sent.",
+      },
+    });
     await autotrade.stop();
+  });
+
+  it("keeps the plan inactive for missing markets and reserve-level balances", () => {
+    const empty = buildAutotradeSnapshot();
+    expect(empty.plan).toEqual({
+      market: null,
+      score: null,
+      spreadBps: null,
+      action: "none",
+      reason: "No scanner row.",
+    });
+    const scanner = {
+      ranked: [{ label: "RLUSD", score: 0.8, spreadBps: null }],
+    };
+    const lowBalance = buildAutotradeSnapshot(scanner, { aggregate: { blended: { totalXrp: 29.99 } } });
+    expect(lowBalance.plan).toEqual({
+      market: "RLUSD",
+      score: 0.8,
+      spreadBps: null,
+      action: "none",
+      reason: "Watch only. Balance is at or near the reserve. Nothing will be sent.",
+    });
   });
 });
