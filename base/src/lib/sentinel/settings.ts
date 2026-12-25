@@ -26,6 +26,15 @@ export interface DexConfig {
   servers: string[];
 }
 
+export interface PortfolioConfig {
+  pollS: number;
+  snapshotEveryS: number;
+  rpcTimeoutMs: number;
+  stable: { currency: string; issuer: string }[];
+  concentrationWarn: number;
+  driftWarnPct: number;
+}
+
 export interface KillState {
   engaged: boolean;
   reason: string;
@@ -38,6 +47,7 @@ export interface SettingsShape {
   execution_mode: "dry_run";
   limits: RiskLimits;
   radar: RadarConfig;
+  portfolio: PortfolioConfig;
   dex: DexConfig;
   cex_sources: string[];
   kill_switch: KillState;
@@ -61,6 +71,14 @@ export const DEFAULTS: SettingsShape = {
     minResolved: 30,
     edgeMargin: 0.02,
     maxJumpPct: 5,
+  },
+  portfolio: {
+    pollS: 60,
+    snapshotEveryS: 900,
+    rpcTimeoutMs: 8000,
+    stable: [{ currency: "RLUSD", issuer: "rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De" }],
+    concentrationWarn: 0.6,
+    driftWarnPct: 5,
   },
   dex: {
     // RLUSD on the XRPL. Override in settings if you prefer another quote asset.

@@ -5,8 +5,9 @@
 - **Gate 2 implementation commit:** `fea38bfaaa1369b743a87592816f285ebe88fe90`.
 - **Gate 2 checkpoint inventory commit:** `9b1d51e58a0c21f3616887363a1b5bef6e63392b`.
 - **Gate 2 validation-status commit:** `54c91cb142c620be210ffbf3f04c20d8f3cea4b8`.
-- **Gate 3 safe pass:** documentation-only; the tip will be this commit on the branch. `main` remains untouched and no pull request is opened.
-- **Files changed in this pass:** `docs/INTEGRATION_CHECKPOINT.md`, `docs/HANDOFF.md`, `docs/USER_GUIDE.md`.
+- **Gate 3 safe pass:** prior documentation-only checkpoint. `main` remains untouched and no pull request is opened.
+- **Current status:** portfolio is integrated as a read-only organ. Autotrade, recipes, maker, scanner, learner, and briefing remain deferred; execution remains dry-run only.
+- **Files changed in the portfolio pass:** `base/src/lib/sentinel/organs/portfolio.ts`, `base/src/lib/sentinel/portfolio-math.ts`, `base/src/lib/sentinel/organs/registry.ts`, `base/src/lib/sentinel/settings.ts`, `base/src/lib/sentinel/types.ts`, `base/tests/registry.test.ts`, and `docs/INTEGRATION_CHECKPOINT.md`.
 - **Gate 2 files changed:**
   - `base/.gitignore`
   - `base/src/lib/sentinel/audit-export.ts`
@@ -46,16 +47,23 @@
 
 ## Gate 3 safe pass
 
-- Documentation only: setup instructions, dry-run/live status, operational handoff, and checkpoint were clarified.
-- Organs remain deferred/disabled as listed above. No organ code was changed.
+- This prior checkpoint was documentation only: setup instructions, dry-run/live status, operational handoff, and checkpoint were clarified.
+- At that point, organs remained deferred/disabled as listed above. Portfolio has since been replaced with the read-only implementation below.
 - Future organ bodies are ready for human review before implementation.
 - Existing dashboard continues to use the protected, read-only `/api/state` route.
 - Dry-run only. Live signing, autotrade, and maker remain not enabled.
 - `sentinel_trade_log` remains append-only; bootstrap/db-init must retain its UPDATE/DELETE-rejecting trigger.
 
+## Portfolio read-only integration
+
+- Portfolio now publishes watch-only account, trust-line, reserve, offer, AMM, aggregate, and drift snapshots using public read-only XRPL RPC methods.
+- It uses the existing `sentinel_accounts` and `sentinel_portfolio_snapshots` tables; no new schema or secret is required.
+- With no watched addresses, it publishes an empty snapshot with an explanatory note. Missing or unreadable watched accounts produce empty or stale snapshots with notes.
+- The organ has no signing or submission path. Autotrade, recipes, maker, scanner, learner, and briefing remain deferred. Dry-run remains on.
+
 ## Remaining for future gates
 
-- Full autotrade, recipes, portfolio, maker, scanner, learner, and briefing organs.
+- Full autotrade, recipes, maker, scanner, learner, and briefing organs.
 - Any bootstrap/database integration beyond the existing append-only trigger.
 - Additional console wiring.
 - Tests have not been run for this documentation pass; verify after dependencies are installed.

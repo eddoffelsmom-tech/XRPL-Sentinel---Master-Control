@@ -1,4 +1,5 @@
 import type { EdgeReport } from "./radar-math";
+import type { PortfolioAggregate, AccountSnapshot } from "./portfolio-math";
 
 export interface FeedHealth {
   mode: "live" | "sim";
@@ -78,4 +79,12 @@ export interface WatchdogSnapshot {
     backup: { level: Level; status: "ok" | "due" | "overdue" | "never"; ageDays: number | null; detail: string };
     secrets: { level: Level; backend: string; strength: string };
   };
+}
+
+export interface PortfolioSnapshot {
+  ts: number;
+  xrpUsd: number | null;
+  accounts: AccountSnapshot[];
+  aggregate: PortfolioAggregate;
+  note?: string;
 }
