@@ -258,7 +258,11 @@ export default function Dashboard({ authMode }: { authMode: "token" | "open" }) 
 
           <Card title="Execution organs" right={<Badge t="mute">read-only</Badge>}>
             <dl className="grid grid-cols-2 gap-3 text-sm">
-              <div><dt className="text-slate-500">Autotrade</dt><dd className="text-slate-300">disabled</dd></div>
+              <div>
+                <dt className="text-slate-500">Autotrade</dt>
+                <dd className="text-slate-300">{modules.autotrade?.status ?? "deferred"} · {modules.autotrade?.mode ?? "dry-run"}</dd>
+                {modules.autotrade?.note && <dd className="mt-1 text-xs text-slate-500">{modules.autotrade.note}</dd>}
+              </div>
               <div><dt className="text-slate-500">Maker</dt><dd className="text-slate-300">disabled</dd></div>
             </dl>
           </Card>

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { AUTOTRADE_SNAPSHOT, AutotradeOrgan } from "../src/lib/sentinel/organs/autotrade";
 import { buildBriefingSnapshot, emptyBriefingSnapshot } from "../src/lib/sentinel/briefing-summary";
 import { BriefingOrgan } from "../src/lib/sentinel/organs/briefing";
 import { DeferredOrgan } from "../src/lib/sentinel/organs/deferred";
@@ -17,12 +18,12 @@ describe("organ registry", () => {
     expect(new Set(ids).size).toBe(10);
     const organs = createOrganRegistry();
     expect(organs.filter((organ) => organ instanceof PortfolioOrgan)).toHaveLength(1);
+    expect(organs.filter((organ) => organ instanceof AutotradeOrgan)).toHaveLength(1);
     expect(organs.filter((organ) => organ instanceof ScannerOrgan)).toHaveLength(1);
     expect(organs.filter((organ) => organ instanceof LearnerOrgan)).toHaveLength(1);
     expect(organs.filter((organ) => organ instanceof BriefingOrgan)).toHaveLength(1);
     expect(organs.filter((organ) => organ instanceof RecipesOrgan)).toHaveLength(1);
-    expect(organs.filter((organ) => !["portfolio", "scanner", "learner", "briefing", "recipes"].includes(organ.id) && organ instanceof DeferredOrgan).map((organ) => organ.id)).toEqual([
-      "autotrade",
+    expect(organs.filter((organ) => !["portfolio", "scanner", "learner", "briefing", "recipes", "autotrade"].includes(organ.id) && organ instanceof DeferredOrgan).map((organ) => organ.id)).toEqual([
       "maker",
     ]);
   });
@@ -62,5 +63,21 @@ describe("organ registry", () => {
     expect(snapshot.mode).toBe("read-only");
     expect(snapshot.entries.map((entry) => entry.source)).toEqual(["scanner", "radar", "portfolio"]);
     await recipes.stop();
+  });
+
+  it("publishes a deferred dry-run-only autotrade status", async () => {
+    const state = new Map<string, unknown>();
+    const autotrade = new AutotradeOrgan();
+    autotrade.attach({
+      bus: new EventBus(),
+      notify: async () => undefined,
+      setState: (key, value) => state.set(key, value),
+      getState: <T>(key: string) => state.get(key) as T | undefined,
+      organs: () => [],
+    } satisfies HubApi);
+
+    await autotrade.start();
+    expect(state.get("organ:autotrade")).toEqual(AUTOTRADE_SNAPSHOT);
+    await autotrade.stop();
   });
 });
