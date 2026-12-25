@@ -3,6 +3,7 @@ import { DeferredOrgan } from "./deferred";
 import { AutotradeOrgan } from "./autotrade";
 import { BriefingOrgan } from "./briefing";
 import { LearnerOrgan } from "./learner";
+import { MakerOrgan } from "./maker";
 import { NotifierOrgan } from "./notifier";
 import { PortfolioOrgan } from "./portfolio";
 import { RadarOrgan } from "./radar";
@@ -19,7 +20,7 @@ export function createOrganRegistry(): Organ[] {
     new AutotradeOrgan(),
     new RecipesOrgan(),
     new PortfolioOrgan(),
-    new DeferredOrgan("maker", "Maker", "Deferred; live maker is disabled.", "disabled"),
+    new MakerOrgan(),
     new ScannerOrgan(),
     new LearnerOrgan(),
     new BriefingOrgan(),

@@ -267,7 +267,15 @@ export default function Dashboard({ authMode }: { authMode: "token" | "open" }) 
                 </dd>
                 <dd className="mt-1 text-xs text-slate-500">{modules.autotrade?.plan?.reason ?? "No scanner row."}</dd>
               </div>
-              <div><dt className="text-slate-500">Maker</dt><dd className="text-slate-300">disabled</dd></div>
+              <div>
+                <dt className="text-slate-500">Maker</dt>
+                <dd className="text-slate-300">{modules.maker?.status ?? "disabled"} · {modules.maker?.mode ?? "paper-read-only"}</dd>
+                {modules.maker && (
+                  <dd className="mt-1 text-xs text-slate-500">
+                    Paper fills: {modules.maker.fills ?? 0} · marks: {modules.maker.marks ?? 0}
+                  </dd>
+                )}
+              </div>
             </dl>
           </Card>
         </div>

@@ -5,6 +5,7 @@ import { BriefingOrgan } from "../src/lib/sentinel/organs/briefing";
 import { DeferredOrgan } from "../src/lib/sentinel/organs/deferred";
 import { EventBus } from "../src/lib/sentinel/eventbus";
 import { emptyLearnerSnapshot, LearnerOrgan } from "../src/lib/sentinel/organs/learner";
+import { buildMakerSnapshot, MakerOrgan } from "../src/lib/sentinel/organs/maker";
 import { PortfolioOrgan } from "../src/lib/sentinel/organs/portfolio";
 import { createOrganRegistry } from "../src/lib/sentinel/organs/registry";
 import { RecipesOrgan } from "../src/lib/sentinel/organs/recipes";
@@ -23,9 +24,24 @@ describe("organ registry", () => {
     expect(organs.filter((organ) => organ instanceof LearnerOrgan)).toHaveLength(1);
     expect(organs.filter((organ) => organ instanceof BriefingOrgan)).toHaveLength(1);
     expect(organs.filter((organ) => organ instanceof RecipesOrgan)).toHaveLength(1);
-    expect(organs.filter((organ) => !["portfolio", "scanner", "learner", "briefing", "recipes", "autotrade"].includes(organ.id) && organ instanceof DeferredOrgan).map((organ) => organ.id)).toEqual([
-      "maker",
-    ]);
+    expect(organs.filter((organ) => organ instanceof MakerOrgan)).toHaveLength(1);
+    expect(organs.filter((organ) => organ instanceof DeferredOrgan)).toHaveLength(0);
+  });
+
+  it("publishes a permanently disabled maker snapshot", async () => {
+    const state = new Map<string, unknown>();
+    const maker = new MakerOrgan();
+    maker.attach({
+      bus: new EventBus(),
+      notify: async () => undefined,
+      setState: (key, value) => state.set(key, value),
+      getState: <T>(key: string) => state.get(key) as T | undefined,
+      organs: () => [],
+    } satisfies HubApi);
+
+    await maker.start();
+    expect(state.get("organ:maker")).toEqual(buildMakerSnapshot());
+    await maker.stop();
   });
 
   it("uses an empty learner snapshot when model data is absent", () => {
