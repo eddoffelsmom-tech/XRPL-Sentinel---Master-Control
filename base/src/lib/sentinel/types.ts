@@ -112,3 +112,39 @@ export interface ScannerSnapshot {
   nextKey: string | null;
   note: string;
 }
+
+export interface ModelSummary {
+  id: number;
+  version: number;
+  createdAt: number;
+  status: string;
+  gatePasses: boolean;
+  trainN: number;
+  oosN: number;
+  selectedN: number;
+  hitRate: number | null;
+  wilsonLow: number | null;
+  baseline: number | null;
+  brier: number | null;
+  folds: number;
+  note: string;
+}
+
+export interface ShadowStat {
+  decision: string;
+  n: number;
+  resolved: number;
+  hits: number;
+}
+
+export interface LearnerSnapshot {
+  asOf: number;
+  status: "starting" | "insufficient_data" | "ok" | "error";
+  gateOpen: boolean;
+  active: ModelSummary | null;
+  versions: ModelSummary[];
+  data: { labelled: number; unresolved: number; lastTrainAt: number | null; lastTrainNote: string };
+  shadow: ShadowStat[];
+  latest: { predictionId: number; ts: number; probability: number | null; decision: string; reason: string } | null;
+  threshold: number;
+}

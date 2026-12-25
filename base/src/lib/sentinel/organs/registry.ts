@@ -1,5 +1,6 @@
 import type { Organ } from "../organ";
 import { DeferredOrgan } from "./deferred";
+import { LearnerOrgan } from "./learner";
 import { NotifierOrgan } from "./notifier";
 import { PortfolioOrgan } from "./portfolio";
 import { RadarOrgan } from "./radar";
@@ -17,7 +18,7 @@ export function createOrganRegistry(): Organ[] {
     new PortfolioOrgan(),
     new DeferredOrgan("maker", "Maker", "Deferred; live maker is disabled.", "disabled"),
     new ScannerOrgan(),
-    new DeferredOrgan("learner", "Learner", "Deferred read-only learner snapshot.", "read-only"),
+    new LearnerOrgan(),
     new DeferredOrgan("briefing", "Briefing", "Deferred read-only briefing snapshot.", "read-only"),
   ];
 }

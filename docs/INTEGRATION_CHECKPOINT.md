@@ -6,7 +6,7 @@
 - **Gate 2 checkpoint inventory commit:** `9b1d51e58a0c21f3616887363a1b5bef6e63392b`.
 - **Gate 2 validation-status commit:** `54c91cb142c620be210ffbf3f04c20d8f3cea4b8`.
 - **Gate 3 safe pass:** prior documentation-only checkpoint. `main` remains untouched and no pull request is opened.
-- **Current status:** portfolio and scanner are integrated as read-only organs. Autotrade, recipes, maker, learner, and briefing remain deferred; execution remains dry-run only.
+- **Current status:** portfolio, scanner, and learner are integrated as read-only organs. Autotrade, recipes, maker, and briefing remain deferred; execution remains dry-run only.
 - **Files changed in the portfolio pass:** `base/src/lib/sentinel/organs/portfolio.ts`, `base/src/lib/sentinel/portfolio-math.ts`, `base/src/lib/sentinel/organs/registry.ts`, `base/src/lib/sentinel/settings.ts`, `base/src/lib/sentinel/types.ts`, `base/tests/registry.test.ts`, and `docs/INTEGRATION_CHECKPOINT.md`.
 - **Gate 2 files changed:**
   - `base/.gitignore`
@@ -38,7 +38,7 @@
 - Canonical event bus import path remains `eventbus.ts`; no `bus.ts` or `event-bus.ts` aliases were introduced.
 - Logging is centralized through the redacting logger, which writes bounded rotated local logs and process streams without direct `console.*` calls.
 - Gateway retains `DryRunSigner` as its default. No live signer implementation or live execution path was enabled.
-- Hub registers each of the 10 organs once: watchdog, notifier, radar, portfolio, and scanner have base implementations; autotrade, recipes, maker, learner, and briefing remain deferred/disabled registry stubs. No live execution path is enabled.
+- Hub registers each of the 10 organs once: watchdog, notifier, radar, portfolio, scanner, and learner have base implementations; autotrade, recipes, maker, and briefing remain deferred/disabled registry stubs. No live execution path is enabled.
 - Group-d OS-native and encrypted-file secret-store provider patterns were added. Secret values are not logged or committed.
 - Watchdog now checks data/log/backup disk space, log write stalls, backup marker age, and secret-store protection status.
 - A read-only audit CSV serializer was added as a server-side library helper; no export route was created.
@@ -67,14 +67,20 @@
 - Observations use the existing `scanner_observations` table. Scanner flags may produce informational or warning alerts, but are never actionable.
 - Missing or invalid candidates produce an empty snapshot; failed market reads stay in the snapshot as unavailable data rather than failing the organ.
 - Scanner uses no keys or signing methods and adds no sign, submit, trade, order, execute, or swap route. PortfolioOrgan is unchanged.
-- Autotrade, recipes, maker, learner, and briefing remain deferred. Execution remains dry-run only.
+- Autotrade, recipes, maker, and briefing remain deferred. Execution remains dry-run only.
+
+## Learner read-only integration
+
+- Learner now publishes summaries from existing model-version, feature-vector, and shadow-decision rows; it does not train models, mutate labels, process prediction events, or write shadow decisions.
+- With no model or observation data it publishes an empty `insufficient_data` snapshot with a closed gate.
+- The organ has no signer, gateway, submission, or trade path. Autotrade, recipes, maker, and briefing remain deferred.
 
 ## Remaining for future gates
 
-- Full autotrade, recipes, maker, learner, and briefing organs.
+- Full autotrade, recipes, maker, and briefing organs.
 - Any bootstrap/database integration beyond the existing append-only trigger.
 - Additional console wiring.
-- Scanner and portfolio tests should be run from `base/`.
+- Scanner, learner, and portfolio tests should be run from `base/`.
 - Keep `group-a`, `group-b`, `group-c`, and `group-d` present. Lockfiles remain untouched.
 
 No live route or live execution path may be added. Preserve web isolation, single organ registration, and the prohibition on route names containing sign, submit, trade, order, execute, or swap.
