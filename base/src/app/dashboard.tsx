@@ -241,10 +241,24 @@ export default function Dashboard({ authMode }: { authMode: "token" | "open" }) 
             {modules.briefing && <p className="mt-2 text-xs text-slate-600">Predictability: {modules.briefing.predictability?.state ?? "unavailable"}</p>}
           </Card>
 
+          <Card title="Recipes catalog" right={<Badge t="mute">read-only</Badge>}>
+            {modules.recipes?.entries?.length ? (
+              <ul className="space-y-2 text-sm">
+                {modules.recipes.entries.map((entry: S) => (
+                  <li key={entry.id}>
+                    <div className="text-slate-200">{entry.title}</div>
+                    <div className="text-xs text-slate-500">{entry.description}</div>
+                    <div className="text-xs text-slate-600">Snapshot: {entry.source}</div>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="text-sm text-slate-500">No catalog entries are available.</p>}
+            <p className="mt-2 text-xs text-slate-600">Display only; entries cannot be armed or run.</p>
+          </Card>
+
           <Card title="Execution organs" right={<Badge t="mute">read-only</Badge>}>
-            <dl className="grid grid-cols-3 gap-3 text-sm">
+            <dl className="grid grid-cols-2 gap-3 text-sm">
               <div><dt className="text-slate-500">Autotrade</dt><dd className="text-slate-300">disabled</dd></div>
-              <div><dt className="text-slate-500">Recipes</dt><dd className="text-slate-300">disabled</dd></div>
               <div><dt className="text-slate-500">Maker</dt><dd className="text-slate-300">disabled</dd></div>
             </dl>
           </Card>

@@ -2,10 +2,13 @@ import { describe, expect, it } from "vitest";
 import { buildBriefingSnapshot, emptyBriefingSnapshot } from "../src/lib/sentinel/briefing-summary";
 import { BriefingOrgan } from "../src/lib/sentinel/organs/briefing";
 import { DeferredOrgan } from "../src/lib/sentinel/organs/deferred";
+import { EventBus } from "../src/lib/sentinel/eventbus";
 import { emptyLearnerSnapshot, LearnerOrgan } from "../src/lib/sentinel/organs/learner";
 import { PortfolioOrgan } from "../src/lib/sentinel/organs/portfolio";
 import { createOrganRegistry } from "../src/lib/sentinel/organs/registry";
+import { RecipesOrgan } from "../src/lib/sentinel/organs/recipes";
 import { ScannerOrgan } from "../src/lib/sentinel/organs/scanner";
+import type { HubApi } from "../src/lib/sentinel/organ";
 
 describe("organ registry", () => {
   it("registers the ten canonical organs once", () => {
@@ -17,9 +20,9 @@ describe("organ registry", () => {
     expect(organs.filter((organ) => organ instanceof ScannerOrgan)).toHaveLength(1);
     expect(organs.filter((organ) => organ instanceof LearnerOrgan)).toHaveLength(1);
     expect(organs.filter((organ) => organ instanceof BriefingOrgan)).toHaveLength(1);
-    expect(organs.filter((organ) => !["portfolio", "scanner", "learner", "briefing"].includes(organ.id) && organ instanceof DeferredOrgan).map((organ) => organ.id)).toEqual([
+    expect(organs.filter((organ) => organ instanceof RecipesOrgan)).toHaveLength(1);
+    expect(organs.filter((organ) => !["portfolio", "scanner", "learner", "briefing", "recipes"].includes(organ.id) && organ instanceof DeferredOrgan).map((organ) => organ.id)).toEqual([
       "autotrade",
-      "recipes",
       "maker",
     ]);
   });
@@ -40,5 +43,24 @@ describe("organ registry", () => {
 
   it("publishes an empty briefing when no source snapshots exist", () => {
     expect(buildBriefingSnapshot({}, 123)).toEqual(emptyBriefingSnapshot(123));
+  });
+
+  it("publishes only a read-only recipes catalog", async () => {
+    const state = new Map<string, unknown>();
+    const recipes = new RecipesOrgan();
+    recipes.attach({
+      bus: new EventBus(),
+      notify: async () => undefined,
+      setState: (key, value) => state.set(key, value),
+      getState: <T>(key: string) => state.get(key) as T | undefined,
+      organs: () => [],
+    } satisfies HubApi);
+
+    await recipes.start();
+    const snapshot = state.get("organ:recipes") as { status: string; mode: string; entries: Array<{ source: string }> };
+    expect(snapshot.status).toBe("catalog");
+    expect(snapshot.mode).toBe("read-only");
+    expect(snapshot.entries.map((entry) => entry.source)).toEqual(["scanner", "radar", "portfolio"]);
+    await recipes.stop();
   });
 });

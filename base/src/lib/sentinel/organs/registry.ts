@@ -5,6 +5,7 @@ import { LearnerOrgan } from "./learner";
 import { NotifierOrgan } from "./notifier";
 import { PortfolioOrgan } from "./portfolio";
 import { RadarOrgan } from "./radar";
+import { RecipesOrgan } from "./recipes";
 import { ScannerOrgan } from "./scanner";
 import { WatchdogOrgan } from "./watchdog";
 
@@ -15,7 +16,7 @@ export function createOrganRegistry(): Organ[] {
     new NotifierOrgan(),
     new RadarOrgan(),
     new DeferredOrgan("autotrade", "Auto-trade", "Deferred; disabled and dry-run only.", "disabled"),
-    new DeferredOrgan("recipes", "Recipes", "Deferred; execution recipes are not active.", "disabled"),
+    new RecipesOrgan(),
     new PortfolioOrgan(),
     new DeferredOrgan("maker", "Maker", "Deferred; live maker is disabled.", "disabled"),
     new ScannerOrgan(),
