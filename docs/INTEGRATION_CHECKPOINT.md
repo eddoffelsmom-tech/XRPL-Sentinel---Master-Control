@@ -1,12 +1,13 @@
 # XRPL Integration Checkpoint — Gate 3 Safe Pass
 
 - **Branch:** `pass/xrpl-integration-20261222`
+- **Integration tip SHA:** `6a225ba6c7e88b2f0f37b1d94e2a2a812d977ed5` (before this documentation-only finalize)
 - **Gate 1:** completed in commit `90f96d1`.
 - **Gate 2 implementation commit:** `fea38bfaaa1369b743a87592816f285ebe88fe90`.
 - **Gate 2 checkpoint inventory commit:** `9b1d51e58a0c21f3616887363a1b5bef6e63392b`.
 - **Gate 2 validation-status commit:** `54c91cb142c620be210ffbf3f04c20d8f3cea4b8`.
-- **Gate 3 safe pass:** prior documentation-only checkpoint. `main` remains untouched and no pull request is opened.
-- **Current status:** portfolio, scanner, learner, and briefing are integrated as read-only organs; recipes exposes a static catalog only; autotrade publishes a dry-run plan only and still cannot send. Maker is permanently disabled for placement and exposes paper-fill/mark counts only; dry-run remains on.
+- **Gate 3 safe pass:** integration is ready for human PR review. No pull request is open; `main` remains untouched.
+- **Current status:** all 10 organs are registered once: watchdog (health snapshot), notifier (notifications), radar (read-only market context), portfolio (read-only holdings), scanner (read-only market ranking), learner (read-only model status), briefing (in-memory summary), recipes (static catalog only), autotrade (dry-run plan only; cannot send), and maker (permanently disabled for placement; paper data read-only). Dry-run remains on. Live signing, live autotrade, and maker placement are not enabled.
 - **Dashboard:** wired to the existing `/api/state` snapshots for watchdog, radar, portfolio, scanner, learner, briefing, recipes catalog, and autotrade dry-run plan. Maker displays only as disabled/paper-read-only.
 - **Files changed in the portfolio pass:** `base/src/lib/sentinel/organs/portfolio.ts`, `base/src/lib/sentinel/portfolio-math.ts`, `base/src/lib/sentinel/organs/registry.ts`, `base/src/lib/sentinel/settings.ts`, `base/src/lib/sentinel/types.ts`, `base/tests/registry.test.ts`, and `docs/INTEGRATION_CHECKPOINT.md`.
 - **Gate 2 files changed:**
@@ -39,7 +40,7 @@
 - Canonical event bus import path remains `eventbus.ts`; no `bus.ts` or `event-bus.ts` aliases were introduced.
 - Logging is centralized through the redacting logger, which writes bounded rotated local logs and process streams without direct `console.*` calls.
 - Gateway retains `DryRunSigner` as its default. No live signer implementation or live execution path was enabled.
-- Hub registers each of the 10 organs once: watchdog, notifier, radar, portfolio, scanner, learner, briefing, a read-only recipes catalog, a dry-run-only autotrade status organ, and a permanently disabled maker have base implementations. No execution path is enabled.
+- Hub registers each of the 10 organs once: watchdog, notifier, radar, portfolio, scanner, learner, briefing, recipes (catalog only), autotrade (dry-run plan only), and maker (disabled/paper-read-only). No execution path is enabled.
 - Group-d OS-native and encrypted-file secret-store provider patterns were added. Secret values are not logged or committed.
 - Watchdog now checks data/log/backup disk space, log write stalls, backup marker age, and secret-store protection status.
 - A read-only audit CSV serializer was added as a server-side library helper; no export route was created.
@@ -49,7 +50,7 @@
 ## Gate 3 safe pass
 
 - This prior checkpoint was documentation only: setup instructions, dry-run/live status, operational handoff, and checkpoint were clarified.
-- At that point, organs remained deferred/disabled as listed above. Portfolio has since been replaced with the read-only implementation below.
+- At that point, organs remained deferred/disabled; portfolio has since been replaced with the read-only implementation below, followed by read-only scanner, learner, briefing, recipes, autotrade, and maker integrations.
 - Future organ bodies are ready for human review before implementation.
 - Existing dashboard continues to use the protected, read-only `/api/state` route.
 - Dry-run only. Live signing, autotrade, and maker remain not enabled.
@@ -91,7 +92,7 @@
 
 ## Remaining for future gates
 
-- Full autotrade and maker organs; the autotrade dry-run plan cannot send, maker remains permanently disabled for placement, and recipes remains catalog-only.
+- Human review of the integration before any pull request. Autotrade remains dry-run plan only and cannot send; maker placement remains permanently disabled; recipes remains catalog-only.
 - Any bootstrap/database integration beyond the existing append-only trigger.
 - Scanner, learner, briefing, and portfolio tests should be run from `base/`.
 - Keep `group-a`, `group-b`, `group-c`, and `group-d` present. Lockfiles remain untouched.
