@@ -1,14 +1,14 @@
 # XRPL Integration Checkpoint — Gate 3 Safe Pass
 
 - **Branch:** `pass/xrpl-integration-20261222`
-- **Integration tip SHA:** `6a225ba6c7e88b2f0f37b1d94e2a2a812d977ed5` (before this documentation-only finalize)
+- **Previous integration tip SHA:** `e67575bf0942db7fd48db5940750040d8cd9c50e` (before this UI polish pass)
 - **Gate 1:** completed in commit `90f96d1`.
 - **Gate 2 implementation commit:** `fea38bfaaa1369b743a87592816f285ebe88fe90`.
 - **Gate 2 checkpoint inventory commit:** `9b1d51e58a0c21f3616887363a1b5bef6e63392b`.
 - **Gate 2 validation-status commit:** `54c91cb142c620be210ffbf3f04c20d8f3cea4b8`.
 - **Gate 3 safe pass:** integration is ready for human PR review. No pull request is open; `main` remains untouched.
 - **Current status:** all 10 organs are registered once: watchdog (health snapshot), notifier (notifications), radar (read-only market context), portfolio (read-only holdings), scanner (read-only market ranking), learner (read-only model status), briefing (in-memory summary), recipes (static catalog only), autotrade (dry-run plan only; cannot send), and maker (permanently disabled for placement; paper data read-only). Dry-run remains on. Live signing, live autotrade, and maker placement are not enabled.
-- **Dashboard:** wired to the existing `/api/state` snapshots for watchdog, radar, portfolio, scanner, learner, briefing, recipes catalog, and autotrade dry-run plan. Maker displays only as disabled/paper-read-only.
+- **Dashboard:** UI polish pass organizes Watchdog, Radar, Portfolio, Scanner, Learner, Briefing, Recipes, Autotrade status, and Maker status into readable sections using the existing `/api/state`. Portfolio shows account labels/networks/totals and available notes; scanner shows ranked candidates and scores. Autotrade remains a dry-run plan only; maker remains disabled/paper-read-only. Dry-run is still on; no live execution controls were added. Ready for human PR review.
 - **Files changed in the portfolio pass:** `base/src/lib/sentinel/organs/portfolio.ts`, `base/src/lib/sentinel/portfolio-math.ts`, `base/src/lib/sentinel/organs/registry.ts`, `base/src/lib/sentinel/settings.ts`, `base/src/lib/sentinel/types.ts`, `base/tests/registry.test.ts`, and `docs/INTEGRATION_CHECKPOINT.md`.
 - **Gate 2 files changed:**
   - `base/.gitignore`

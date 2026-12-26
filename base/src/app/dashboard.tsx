@@ -93,14 +93,15 @@ export default function Dashboard({ authMode }: { authMode: "token" | "open" }) 
   const verdictTone = edge?.verdict === "edge" ? "ok" : edge?.verdict === "no_edge" ? "warn" : "mute";
 
   return (
-    <main className="mx-auto max-w-5xl space-y-4 p-4 pb-16">
-      <header className="flex flex-wrap items-center justify-between gap-2">
+    <main className="mx-auto max-w-7xl space-y-6 p-4 pb-16 sm:p-6">
+      <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/10 bg-white/[0.04] p-5">
         <div>
           <h1 className="text-xl font-semibold text-white">XRPL Sentinel</h1>
-          <p className="text-xs text-slate-500">Read-only view · no signing endpoints exist in this web layer</p>
+          <p className="mt-1 text-sm text-slate-400">Read-only operator desk · dry-run only · no live execution</p>
         </div>
         <div className="flex flex-wrap gap-1.5">
-          <Badge t={r?.simulated ? "warn" : "info"}>{r?.simulated ? "SIMULATED DATA" : "LIVE DATA"}</Badge>
+          <Badge t="mute">DRY-RUN ONLY</Badge>
+          <Badge t={r?.simulated ? "warn" : "info"}>{r?.simulated ? "SIMULATED FEED" : "PUBLIC XRPL FEED"}</Badge>
           <Badge t="mute">{risk.network}</Badge>
           <Badge t="mute">{risk.executionMode.replace("_", " ")}</Badge>
           <Badge t={w?.overall ?? "warn"}>health: {w?.overall ?? "…"}</Badge>
@@ -113,8 +114,13 @@ export default function Dashboard({ authMode }: { authMode: "token" | "open" }) 
       {authMode === "open" && <p className="rounded-lg border border-sky-500/30 bg-sky-500/10 p-2 text-sm text-sky-200">Open local mode — set SENTINEL_WEB_TOKEN before exposing this through a tunnel. Remote kill is disabled.</p>}
       {risk.kill.engaged && <p className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-2 text-sm text-rose-200">Kill switch engaged{risk.kill.reason ? `: ${risk.kill.reason}` : ""}. Release on the host: <code>node scripts/sentinel-release-kill.mjs</code></p>}
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <Card title="Sentinel Radar" right={<Badge t={r?.status === "live" ? "ok" : "warn"}>{r?.status ?? "starting"}</Badge>}>
+      <section className="space-y-3">
+        <div>
+          <h2 className="text-lg font-semibold text-white">Operations overview</h2>
+          <p className="text-sm text-slate-500">Feed health, market context, and system guardrails.</p>
+        </div>
+        <div className="grid gap-4 lg:grid-cols-2">
+        <Card title="Radar" right={<Badge t={r?.status === "live" ? "ok" : "warn"}>{r?.status ?? "starting"}</Badge>}>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <Stat label="BTC (CEX)" value={fmt(r?.prices.btc, 0)} sub={r?.moves ? `${sgn(r.moves.btcBps)} bps / ${r.moves.windowS}s` : undefined} />
             <Stat label="XRP (CEX)" value={fmt(r?.prices.xrp, 4)} sub={r?.moves ? `${sgn(r.moves.xrpBps)} bps` : undefined} />
@@ -136,7 +142,7 @@ export default function Dashboard({ authMode }: { authMode: "token" | "open" }) 
           </dl>
         </Card>
 
-        <Card title="Walk-forward honesty" right={<Badge t={verdictTone}>{edge?.verdict?.replace("_", " ") ?? "—"}</Badge>}>
+        <Card title="Radar validation" right={<Badge t={verdictTone}>{edge?.verdict?.replace("_", " ") ?? "—"}</Badge>}>
           <div className="grid grid-cols-3 gap-3">
             <Stat label="Resolved (OOS)" value={edge?.n ?? 0} sub={`${r?.pending ?? 0} pending`} />
             <Stat label="Hit rate" value={edge?.n ? `${(edge.hitRate * 100).toFixed(0)}%` : "—"} sub={edge?.n ? `${edge.hits}/${edge.n}` : undefined} />
@@ -166,7 +172,7 @@ export default function Dashboard({ authMode }: { authMode: "token" | "open" }) 
           </ul>
         </Card>
 
-        <Card title="Risk ledger" right={<Badge t="mute">caps enforced by gateway</Badge>}>
+        <Card title="Risk guardrails" right={<Badge t="mute">read-only</Badge>}>
           <div className="space-y-3">
             <Bar label="Trades this hour" used={risk.usage.tradesLastHour} max={risk.limits.maxTradesPerHour} unit="" />
             <Bar label="XRP last 24h" used={risk.usage.xrpLast24h} max={risk.limits.maxDailyXrp} unit="XRP" />
@@ -179,11 +185,15 @@ export default function Dashboard({ authMode }: { authMode: "token" | "open" }) 
             </dl>
           </div>
         </Card>
-      </div>
+        </div>
+      </section>
 
       <section className="space-y-3">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-400">Current read-only snapshots</h2>
-        <div className="grid gap-4 md:grid-cols-2">
+        <div>
+          <h2 className="text-lg font-semibold text-white">Read-only organs</h2>
+          <p className="text-sm text-slate-500">Current snapshots from the existing state API.</p>
+        </div>
+        <div className="grid gap-4 lg:grid-cols-2">
           <Card title="Portfolio" right={<Badge t={modules.portfolio ? "ok" : "mute"}>{modules.portfolio ? "snapshot" : "no snapshot"}</Badge>}>
             {modules.portfolio ? (
               <>
@@ -192,8 +202,28 @@ export default function Dashboard({ authMode }: { authMode: "token" | "open" }) 
                   <Stat label="Total XRP" value={fmt(modules.portfolio.aggregate?.blended?.totalXrp, 4)} />
                   <Stat label="Watch XRP" value={fmt(modules.portfolio.aggregate?.watch?.totalXrp, 4)} />
                   <Stat label="Slot XRP" value={fmt(modules.portfolio.aggregate?.slots?.totalXrp, 4)} />
+                  <Stat label="Free XRP" value={fmt(modules.portfolio.aggregate?.blended?.freeXrp, 4)} />
+                  <Stat label="Locked reserve" value={fmt(modules.portfolio.aggregate?.blended?.lockedReserveXrp, 4)} />
                 </div>
+                {modules.portfolio.accounts?.length > 0 && (
+                  <ul className="mt-4 divide-y divide-white/5 rounded-xl border border-white/5 px-3">
+                    {modules.portfolio.accounts.map((account: S) => (
+                      <li key={`${account.network}:${account.address}`} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                        <div className="min-w-0">
+                          <div className="font-medium text-slate-200">{account.label || "Unlabeled account"} <span className="font-normal text-slate-500">· {account.network}</span></div>
+                          <div className="truncate text-xs text-slate-600">{account.address}</div>
+                        </div>
+                        <div className="text-right">
+                          <Badge t={account.status === "ok" ? "ok" : account.status === "error" || account.status === "stale" ? "warn" : "mute"}>{account.status}</Badge>
+                          <div className="mt-1 text-xs tabular-nums text-slate-400">{fmt(account.totalXrp, 4)} XRP</div>
+                        </div>
+                        {account.error && <p className="w-full text-xs text-amber-300">{account.error}</p>}
+                      </li>
+                    ))}
+                  </ul>
+                )}
                 {modules.portfolio.note && <p className="mt-3 text-xs text-slate-500">{modules.portfolio.note}</p>}
+                {modules.portfolio.aggregate?.missingAccounts?.length > 0 && <p className="mt-2 text-xs text-amber-300">Unavailable accounts: {modules.portfolio.aggregate.missingAccounts.join(", ")}</p>}
                 <p className="mt-2 text-xs text-slate-500">{modules.portfolio.aggregate?.byAsset?.length ?? 0} asset groups · as of {ago(modules.portfolio.ts, now)} ago</p>
               </>
             ) : <p className="text-sm text-slate-500">No portfolio snapshot is available.</p>}
@@ -256,31 +286,38 @@ export default function Dashboard({ authMode }: { authMode: "token" | "open" }) 
             <p className="mt-2 text-xs text-slate-600">Display only; entries cannot be armed or run.</p>
           </Card>
 
-          <Card title="Execution organs" right={<Badge t="mute">read-only</Badge>}>
+          <Card title="Autotrade status" right={<Badge t="mute">dry-run only</Badge>}>
             <dl className="grid grid-cols-2 gap-3 text-sm">
               <div>
-                <dt className="text-slate-500">Autotrade</dt>
                 <dd className="text-slate-300">{modules.autotrade?.status ?? "deferred"} · {modules.autotrade?.mode ?? "dry-run"}</dd>
                 {modules.autotrade?.note && <dd className="mt-1 text-xs text-slate-500">{modules.autotrade.note}</dd>}
                 <dd className="mt-2 text-xs text-slate-400">
                   Market: {modules.autotrade?.plan?.market ?? "—"} · Score: {fmt(modules.autotrade?.plan?.score, 4)} · Spread: {modules.autotrade?.plan?.spreadBps == null ? "—" : `${fmt(modules.autotrade.plan.spreadBps, 1)} bps`}
                 </dd>
                 <dd className="mt-1 text-xs text-slate-500">{modules.autotrade?.plan?.reason ?? "No scanner row."}</dd>
+                <dd className="mt-1 text-xs font-medium text-slate-400">Action: {modules.autotrade?.plan?.action ?? "none"} · cannot send</dd>
               </div>
+            </dl>
+          </Card>
+          <Card title="Maker status" right={<Badge t="mute">disabled</Badge>}>
+            <dl className="grid grid-cols-2 gap-3 text-sm">
               <div>
-                <dt className="text-slate-500">Maker</dt>
                 <dd className="text-slate-300">{modules.maker?.status ?? "disabled"} · {modules.maker?.mode ?? "paper-read-only"}</dd>
                 {modules.maker && (
                   <dd className="mt-1 text-xs text-slate-500">
                     Paper fills: {modules.maker.fills ?? 0} · marks: {modules.maker.marks ?? 0}
                   </dd>
                 )}
+                <dd className="mt-1 text-xs text-slate-500">{modules.maker?.note ?? "Placement is disabled; only existing paper data is read."}</dd>
               </div>
             </dl>
           </Card>
         </div>
       </section>
 
+      <section className="space-y-3">
+      <h2 className="text-lg font-semibold text-white">Activity and audit</h2>
+      <div className="grid gap-4 lg:grid-cols-2">
       <Card title="Alerts" right={<span className="text-xs text-slate-500">{s.alerts.length} recent</span>}>
         {s.alerts.length === 0 ? <p className="text-sm text-slate-500">No alerts yet. The radar stays quiet unless a CEX move leaves the DEX behind.</p> : (
           <ul className="divide-y divide-white/5">
@@ -310,6 +347,8 @@ export default function Dashboard({ authMode }: { authMode: "token" | "open" }) 
           </ul>
         )}
       </Card>
+      </div>
+      </section>
 
       <footer className="flex flex-wrap items-center justify-between gap-2 pt-2">
         <span className="text-xs text-slate-600">Hub up {ago(s.hub.startedAt, now)} · organs: {s.hub.organs.map((o: S) => o.id).join(", ")}</span>
