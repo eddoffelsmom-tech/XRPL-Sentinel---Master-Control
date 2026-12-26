@@ -3,9 +3,7 @@ import { logger } from "./log";
 import type { Organ, HubApi } from "./organ";
 import { insertAlert, type AlertInput } from "./store";
 import { ensureAuditAppendOnly } from "./bootstrap";
-import { RadarOrgan } from "./organs/radar";
-import { WatchdogOrgan } from "./organs/watchdog";
-import { NotifierOrgan } from "./organs/notifier";
+import { createOrganRegistry } from "./organs/registry";
 
 const log = logger("hub");
 
@@ -25,6 +23,9 @@ export class Hub implements HubApi {
   started = false;
 
   register(o: Organ) {
+    if (this.list.some((registered) => registered.id === o.id)) {
+      throw new Error(`organ '${o.id}' is already registered`);
+    }
     o.attach(this);
     this.list.push(o);
   }
@@ -83,9 +84,7 @@ const g = globalThis as typeof globalThis & { __sentinelHub?: Hub };
 export function ensureHub(): Hub {
   if (!g.__sentinelHub) {
     const hub = new Hub();
-    hub.register(new RadarOrgan());
-    hub.register(new WatchdogOrgan());
-    hub.register(new NotifierOrgan());
+    for (const organ of createOrganRegistry()) hub.register(organ);
     g.__sentinelHub = hub;
     void hub.start();
   }

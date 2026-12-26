@@ -1,0 +1,10 @@
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+/data/
+/backups/
+/.env*.local
+/secrets/
+*.keyfile
+secrets.enc.json

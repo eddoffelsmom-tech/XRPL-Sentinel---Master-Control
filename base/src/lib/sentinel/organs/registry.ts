@@ -1,0 +1,28 @@
+import type { Organ } from "../organ";
+import { DeferredOrgan } from "./deferred";
+import { AutotradeOrgan } from "./autotrade";
+import { BriefingOrgan } from "./briefing";
+import { LearnerOrgan } from "./learner";
+import { MakerOrgan } from "./maker";
+import { NotifierOrgan } from "./notifier";
+import { PortfolioOrgan } from "./portfolio";
+import { RadarOrgan } from "./radar";
+import { RecipesOrgan } from "./recipes";
+import { ScannerOrgan } from "./scanner";
+import { WatchdogOrgan } from "./watchdog";
+
+/** One authoritative registration list; deferred organs expose no execution APIs. */
+export function createOrganRegistry(): Organ[] {
+  return [
+    new WatchdogOrgan(),
+    new NotifierOrgan(),
+    new RadarOrgan(),
+    new AutotradeOrgan(),
+    new RecipesOrgan(),
+    new PortfolioOrgan(),
+    new MakerOrgan(),
+    new ScannerOrgan(),
+    new LearnerOrgan(),
+    new BriefingOrgan(),
+  ];
+}
