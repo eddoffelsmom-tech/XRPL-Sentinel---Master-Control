@@ -4,359 +4,407 @@ import { useCallback, useEffect, useState } from "react";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type S = any;
+type SectionKey = "market" | "portfolio" | "scanner" | "learner" | "briefing" | "recipes" | "execution";
+type DisplayPrefs = { compact: boolean; visible: Record<SectionKey, boolean> };
 
-const fmt = (v: number | null | undefined, d = 2) => (v === null || v === undefined ? "—" : v.toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d }));
-const sgn = (v: number | null | undefined, d = 1) => (v === null || v === undefined ? "—" : `${v >= 0 ? "+" : ""}${v.toFixed(d)}`);
-const ago = (ts: string | number, now: number) => {
-  const s = Math.max(0, Math.round((now - new Date(ts).getTime()) / 1000));
-  return s < 60 ? `${s}s` : s < 3600 ? `${Math.floor(s / 60)}m` : `${Math.floor(s / 3600)}h`;
+const STORAGE_KEY = "sentinel.operator-display.v1";
+const SECTION_LABELS: Record<SectionKey, string> = {
+  market: "Market",
+  portfolio: "Portfolio",
+  scanner: "Scanner",
+  learner: "Learner",
+  briefing: "Briefing",
+  recipes: "Recipes",
+  execution: "Execution status",
 };
-const tone = { ok: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30", warn: "bg-amber-500/15 text-amber-300 border-amber-500/30", down: "bg-rose-500/15 text-rose-300 border-rose-500/30", info: "bg-sky-500/15 text-sky-300 border-sky-500/30", mute: "bg-white/5 text-slate-400 border-white/10" } as const;
+const DEFAULT_DISPLAY: DisplayPrefs = {
+  compact: false,
+  visible: { market: true, portfolio: true, scanner: true, learner: true, briefing: true, recipes: true, execution: true },
+};
+const badgeTone = {
+  ok: "border-cyan-400/30 bg-cyan-400/10 text-cyan-200",
+  warn: "border-amber-400/30 bg-amber-400/10 text-amber-200",
+  down: "border-rose-400/30 bg-rose-400/10 text-rose-200",
+  info: "border-sky-400/30 bg-sky-400/10 text-sky-200",
+  mute: "border-slate-700 bg-slate-900/80 text-slate-400",
+} as const;
 
-function Badge({ t, children }: { t: keyof typeof tone; children: React.ReactNode }) {
-  return <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium ${tone[t]}`}>{children}</span>;
+function Badge({ tone = "mute", children }: { tone?: keyof typeof badgeTone; children: React.ReactNode }) {
+  return <span className={`inline-flex items-center rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] ${badgeTone[tone]}`}>{children}</span>;
 }
-function Card({ title, right, children }: { title: string; right?: React.ReactNode; children: React.ReactNode }) {
+
+function Panel({ title, description, status, children, compact }: {
+  title: string;
+  description?: string;
+  status?: React.ReactNode;
+  children: React.ReactNode;
+  compact: boolean;
+}) {
   return (
-    <section className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-400">{title}</h2>
-        {right}
+    <section className={`rounded-2xl border border-cyan-950 bg-[#080d14] shadow-[0_0_28px_rgba(8,145,178,0.06)] ${compact ? "p-3" : "p-5"}`}>
+      <div className={`flex flex-wrap items-start justify-between gap-3 ${compact ? "mb-3" : "mb-5"}`}>
+        <div>
+          <h2 className="text-sm font-bold uppercase tracking-[0.16em] text-cyan-100">{title}</h2>
+          {description && <p className="mt-1 text-xs text-slate-500">{description}</p>}
+        </div>
+        {status}
       </div>
       {children}
     </section>
   );
 }
-function Stat({ label, value, sub }: { label: string; value: React.ReactNode; sub?: React.ReactNode }) {
+
+function Metric({ label, value, detail }: { label: string; value: React.ReactNode; detail?: React.ReactNode }) {
   return (
-    <div>
-      <div className="text-xs text-slate-500">{label}</div>
-      <div className="text-lg font-semibold tabular-nums text-white">{value}</div>
-      {sub && <div className="text-xs text-slate-500">{sub}</div>}
+    <div className="min-w-0">
+      <div className="text-[10px] font-semibold uppercase tracking-[0.13em] text-slate-500">{label}</div>
+      <div className="mt-1 break-words text-lg font-semibold tabular-nums text-slate-100">{value}</div>
+      {detail && <div className="mt-0.5 text-xs text-slate-500">{detail}</div>}
     </div>
   );
 }
-function Spark({ a, b }: { a: number[]; b: number[] }) {
-  if (a.length < 2) return <div className="h-20 grid place-items-center text-xs text-slate-600">collecting samples…</div>;
-  const all = [...a, ...b];
-  const lo = Math.min(...all), hi = Math.max(...all), span = hi - lo || 1;
-  const pts = (v: number[]) => v.map((y, i) => `${(i / (v.length - 1)) * 300},${58 - ((y - lo) / span) * 54}`).join(" ");
-  return (
-    <svg viewBox="0 0 300 60" className="h-20 w-full">
-      <polyline points={pts(a)} fill="none" stroke="#38bdf8" strokeWidth="1.5" />
-      <polyline points={pts(b)} fill="none" stroke="#f472b6" strokeWidth="1.5" />
-    </svg>
-  );
-}
-function Bar({ label, used, max, unit }: { label: string; used: number; max: number; unit: string }) {
-  const p = max > 0 ? Math.min(100, (used / max) * 100) : 0;
-  return (
-    <div>
-      <div className="flex justify-between text-xs text-slate-400"><span>{label}</span><span className="tabular-nums">{fmt(used, 0)} / {fmt(max, 0)} {unit}</span></div>
-      <div className="mt-1 h-1.5 rounded bg-white/10"><div className={`h-1.5 rounded ${p > 80 ? "bg-amber-400" : "bg-sky-400"}`} style={{ width: `${p}%` }} /></div>
-    </div>
-  );
+
+const fmt = (value: number | null | undefined, digits = 2) =>
+  value == null || !Number.isFinite(value) ? "—" : value.toLocaleString(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+const ago = (value: string | number | null | undefined, now: number) => {
+  if (value == null) return "—";
+  const timestamp = new Date(value).getTime();
+  if (!Number.isFinite(timestamp)) return "—";
+  const seconds = Math.max(0, Math.round((now - timestamp) / 1000));
+  return seconds < 60 ? `${seconds}s ago` : seconds < 3600 ? `${Math.floor(seconds / 60)}m ago` : `${Math.floor(seconds / 3600)}h ago`;
+};
+
+function loadDisplayPrefs(): DisplayPrefs {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (!saved) return DEFAULT_DISPLAY;
+    const parsed = JSON.parse(saved) as Partial<DisplayPrefs>;
+    return {
+      compact: typeof parsed.compact === "boolean" ? parsed.compact : DEFAULT_DISPLAY.compact,
+      visible: Object.fromEntries(
+        (Object.keys(SECTION_LABELS) as SectionKey[]).map((key) => [
+          key,
+          typeof parsed.visible?.[key] === "boolean" ? parsed.visible[key] : true,
+        ]),
+      ) as Record<SectionKey, boolean>,
+    };
+  } catch {
+    return DEFAULT_DISPLAY;
+  }
 }
 
 export default function Dashboard({ authMode }: { authMode: "token" | "open" }) {
-  const [s, setS] = useState<S>(null);
-  const [err, setErr] = useState("");
+  const [snapshot, setSnapshot] = useState<S>(null);
+  const [error, setError] = useState("");
+  const [display, setDisplay] = useState<DisplayPrefs>(DEFAULT_DISPLAY);
+  const [displayReady, setDisplayReady] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      const r = await fetch("/api/state", { cache: "no-store" });
-      if (r.status === 401) { window.location.href = "/login"; return; }
-      if (!r.ok) throw new Error(String(r.status));
-      setS(await r.json());
-      setErr("");
-    } catch { setErr("Connection lost — retrying…"); }
+      const response = await fetch("/api/state", { cache: "no-store" });
+      if (response.status === 401) {
+        window.location.href = "/login";
+        return;
+      }
+      if (!response.ok) throw new Error(`State request failed (${response.status})`);
+      setSnapshot(await response.json());
+      setError("");
+    } catch {
+      setError("State unavailable — retrying…");
+    }
   }, []);
 
   useEffect(() => {
-    const first = setTimeout(load, 0);
-    const t = setInterval(load, 3000);
-    return () => { clearTimeout(first); clearInterval(t); };
+    const hydrate = window.setTimeout(() => {
+      setDisplay(loadDisplayPrefs());
+      setDisplayReady(true);
+    }, 0);
+    return () => window.clearTimeout(hydrate);
+  }, []);
+
+  useEffect(() => {
+    if (displayReady) localStorage.setItem(STORAGE_KEY, JSON.stringify(display));
+  }, [display, displayReady]);
+
+  useEffect(() => {
+    const initial = window.setTimeout(load, 0);
+    const poll = window.setInterval(load, 3000);
+    return () => {
+      window.clearTimeout(initial);
+      window.clearInterval(poll);
+    };
   }, [load]);
 
-  async function kill() {
-    if (!confirm("Engage the KILL SWITCH? All execution will be blocked until released on the host.")) return;
+  async function engageKillSwitch() {
+    if (!confirm("Engage the kill switch? Execution will remain blocked until released on the host.")) return;
     await fetch("/api/kill", { method: "POST" });
-    load();
+    await load();
   }
-  async function logout() { await fetch("/api/logout", { method: "POST" }); window.location.href = "/login"; }
 
-  if (!s) return <main className="grid min-h-screen place-items-center text-slate-500">{err || "Loading Sentinel…"}</main>;
+  async function logout() {
+    await fetch("/api/logout", { method: "POST" });
+    window.location.href = "/login";
+  }
 
-  const r = s.radar, w = s.watchdog, risk = s.risk, modules = s.modules ?? {};
-  const now = s.now as number;
-  const edge = r?.edge;
-  const verdictTone = edge?.verdict === "edge" ? "ok" : edge?.verdict === "no_edge" ? "warn" : "mute";
+  if (!snapshot) {
+    return (
+      <main className="grid min-h-screen place-items-center bg-[#05080d] p-6 text-sm text-cyan-100">
+        <div className="text-center">
+          <p className="font-semibold tracking-wide">XRPL SENTINEL</p>
+          <p className="mt-2 text-slate-500">{error || "Loading operator console…"}</p>
+        </div>
+      </main>
+    );
+  }
+
+  const radar = snapshot.radar;
+  const watchdog = snapshot.watchdog;
+  const risk = snapshot.risk;
+  const modules = snapshot.modules ?? {};
+  const now = snapshot.now as number;
+  const setSectionVisible = (key: SectionKey, visible: boolean) =>
+    setDisplay((current) => ({ ...current, visible: { ...current.visible, [key]: visible } }));
+  const panelSpacing = display.compact ? "space-y-3" : "space-y-5";
 
   return (
-    <main className="mx-auto max-w-7xl space-y-6 p-4 pb-16 sm:p-6">
-      <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/10 bg-white/[0.04] p-5">
-        <div>
-          <h1 className="text-xl font-semibold text-white">XRPL Sentinel</h1>
-          <p className="mt-1 text-sm text-slate-400">Read-only operator desk · dry-run only · no live execution</p>
-        </div>
-        <div className="flex flex-wrap gap-1.5">
-          <Badge t="mute">DRY-RUN ONLY</Badge>
-          <Badge t={r?.simulated ? "warn" : "info"}>{r?.simulated ? "SIMULATED FEED" : "PUBLIC XRPL FEED"}</Badge>
-          <Badge t="mute">{risk.network}</Badge>
-          <Badge t="mute">{risk.executionMode.replace("_", " ")}</Badge>
-          <Badge t={w?.overall ?? "warn"}>health: {w?.overall ?? "…"}</Badge>
-          <Badge t={risk.kill.engaged ? "down" : "ok"}>{risk.kill.engaged ? "KILL ENGAGED" : "kill: off"}</Badge>
+    <main className="min-h-screen bg-[#05080d] text-slate-200">
+      <header className="sticky top-0 z-30 border-b border-cyan-950 bg-[#05080d]/95 shadow-[0_8px_30px_rgba(0,0,0,0.35)] backdrop-blur">
+        <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+          <div className="flex items-center gap-3">
+            <div className="grid h-9 w-9 place-items-center rounded-xl border border-cyan-400/30 bg-cyan-400/10 text-xs font-black text-cyan-200">XS</div>
+            <div>
+              <h1 className="text-sm font-black tracking-[0.16em] text-white">XRPL SENTINEL</h1>
+              <p className="text-[10px] uppercase tracking-[0.13em] text-slate-500">Read-only operator console</p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Badge>DRY-RUN</Badge>
+            <Badge tone={radar?.simulated ? "warn" : "info"}>{radar?.simulated ? "SIM FEED" : "PUBLIC FEED"}</Badge>
+            <Badge>{risk?.network ?? "network —"}</Badge>
+            <Badge tone={watchdog?.overall === "ok" ? "ok" : watchdog?.overall === "down" ? "down" : "warn"}>health {watchdog?.overall ?? "—"}</Badge>
+            <Badge tone={risk?.kill?.engaged ? "down" : "ok"}>{risk?.kill?.engaged ? "KILL ENGAGED" : "KILL OFF"}</Badge>
+            {authMode === "token" && !risk?.kill?.engaged && (
+              <button onClick={engageKillSwitch} className="rounded-full border border-rose-500/30 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-rose-300 hover:bg-rose-500/10">
+                Engage kill
+              </button>
+            )}
+            {authMode === "token" && (
+              <button onClick={logout} className="rounded-full border border-slate-700 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 hover:border-slate-500">
+                Log out
+              </button>
+            )}
+          </div>
         </div>
       </header>
 
-      {err && <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2 text-sm text-amber-200">{err}</p>}
-      {r?.simulated && <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2 text-sm text-amber-200">Simulator is driving the feeds (SENTINEL_FEED_MODE=sim). Results are demo-only, never trade-eligible, and never mixed into live statistics.</p>}
-      {authMode === "open" && <p className="rounded-lg border border-sky-500/30 bg-sky-500/10 p-2 text-sm text-sky-200">Open local mode — set SENTINEL_WEB_TOKEN before exposing this through a tunnel. Remote kill is disabled.</p>}
-      {risk.kill.engaged && <p className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-2 text-sm text-rose-200">Kill switch engaged{risk.kill.reason ? `: ${risk.kill.reason}` : ""}. Release on the host: <code>node scripts/sentinel-release-kill.mjs</code></p>}
-
-      <section className="space-y-3">
-        <div>
-          <h2 className="text-lg font-semibold text-white">Operations overview</h2>
-          <p className="text-sm text-slate-500">Feed health, market context, and system guardrails.</p>
-        </div>
-        <div className="grid gap-4 lg:grid-cols-2">
-        <Card title="Radar" right={<Badge t={r?.status === "live" ? "ok" : "warn"}>{r?.status ?? "starting"}</Badge>}>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Stat label="BTC (CEX)" value={fmt(r?.prices.btc, 0)} sub={r?.moves ? `${sgn(r.moves.btcBps)} bps / ${r.moves.windowS}s` : undefined} />
-            <Stat label="XRP (CEX)" value={fmt(r?.prices.xrp, 4)} sub={r?.moves ? `${sgn(r.moves.xrpBps)} bps` : undefined} />
-            <Stat label="XRP (XRPL DEX)" value={fmt(r?.prices.dex, 4)} sub={r?.moves ? `${sgn(r.moves.dexBps)} bps` : undefined} />
-            <Stat label="DEX spread" value={r?.prices.dexSpreadBps != null ? `${r.prices.dexSpreadBps.toFixed(1)} bps` : "—"} />
+      <div className="mx-auto max-w-[1600px] space-y-5 px-4 py-5 sm:px-6">
+        {(error || (radar?.simulated) || authMode === "open" || risk?.kill?.engaged) && (
+          <div className="space-y-2">
+            {error && <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-100">{error}</p>}
+            {radar?.simulated && <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-100">SIM feed is active. Data is simulated, read-only, and not execution eligible.</p>}
+            {authMode === "open" && <p className="rounded-xl border border-sky-500/30 bg-sky-500/10 p-3 text-sm text-sky-100">Open local mode. Set SENTINEL_WEB_TOKEN before exposing this dashboard remotely.</p>}
+            {risk?.kill?.engaged && <p className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-100">Kill switch engaged{risk.kill.reason ? `: ${risk.kill.reason}` : ""}. Release is host-only.</p>}
           </div>
-          <div className="mt-3"><Spark a={r?.spark.xrp ?? []} b={r?.spark.dex ?? []} /></div>
-          <div className="flex gap-3 text-xs text-slate-500"><span className="text-sky-400">● CEX XRP</span><span className="text-pink-400">● DEX mid</span></div>
-          <dl className="mt-3 space-y-1 text-sm">
-            {(["xrp", "btc"] as const).map((k) => {
-              const l = r?.leadLag[k];
-              return (
-                <div key={k} className="flex justify-between">
-                  <dt className="text-slate-400">{k === "xrp" ? "CEX XRP → DEX" : "BTC → DEX"} lag</dt>
-                  <dd className="tabular-nums text-white">{l ? `${l.lagS > 0 ? "DEX trails " + l.lagS + "s" : l.lagS < 0 ? "DEX leads " + -l.lagS + "s" : "in sync"} (ρ=${l.corr.toFixed(2)})` : "measuring…"}</dd>
-                </div>
-              );
-            })}
-          </dl>
-        </Card>
+        )}
 
-        <Card title="Radar validation" right={<Badge t={verdictTone}>{edge?.verdict?.replace("_", " ") ?? "—"}</Badge>}>
-          <div className="grid grid-cols-3 gap-3">
-            <Stat label="Resolved (OOS)" value={edge?.n ?? 0} sub={`${r?.pending ?? 0} pending`} />
-            <Stat label="Hit rate" value={edge?.n ? `${(edge.hitRate * 100).toFixed(0)}%` : "—"} sub={edge?.n ? `${edge.hits}/${edge.n}` : undefined} />
-            <Stat label="Baseline" value={edge?.n ? `${(edge.baseline * 100).toFixed(0)}%` : "—"} sub={edge?.n ? `95% LB ${(edge.wilsonLower * 100).toFixed(0)}%` : undefined} />
+        <details className="group rounded-2xl border border-slate-800 bg-[#090e16]">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-xs font-bold uppercase tracking-[0.14em] text-slate-300">
+            <span>Display</span><span className="text-slate-500 group-open:hidden">Show preferences</span><span className="hidden text-slate-500 group-open:inline">Hide preferences</span>
+          </summary>
+          <div className={`grid gap-4 border-t border-slate-800 px-4 ${display.compact ? "py-3" : "py-4"} md:grid-cols-[220px_1fr]`}>
+            <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-slate-800 px-3 py-2 text-sm text-slate-300">
+              Compact layout
+              <input
+                type="checkbox"
+                checked={display.compact}
+                onChange={(event) => setDisplay((current) => ({ ...current, compact: event.target.checked }))}
+                className="accent-cyan-400"
+              />
+            </label>
+            <div className="flex flex-wrap gap-2">
+              {(Object.keys(SECTION_LABELS) as SectionKey[]).map((key) => (
+                <label key={key} className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-800 px-3 py-2 text-xs text-slate-400">
+                  <input
+                    type="checkbox"
+                    checked={display.visible[key]}
+                    onChange={(event) => setSectionVisible(key, event.target.checked)}
+                    className="accent-cyan-400"
+                  />
+                  {SECTION_LABELS[key]}
+                </label>
+              ))}
+            </div>
           </div>
-          <p className="mt-3 text-sm text-slate-400">{edge?.reason}</p>
-          <p className="mt-2 text-xs text-slate-500">Signals are logged as <b>shadow</b> (silent, never pushed, never trade-eligible) until the lower confidence bound of the out-of-sample hit rate beats both 50% and the unconditional baseline.</p>
-          {r?.lastSignal && <p className="mt-2 text-xs text-slate-500">Last signal: {r.lastSignal.source} {r.lastSignal.direction > 0 ? "▲" : "▼"} {Math.abs(r.lastSignal.gapBps).toFixed(0)} bps gap · {r.lastSignal.actionable ? "actionable" : "shadow"}</p>}
-        </Card>
+          <p className="px-4 pb-3 text-[10px] text-slate-600">Display preferences are saved in this browser only.</p>
+        </details>
 
-        <Card title="Watchdog" right={<Badge t={w?.overall ?? "warn"}>{w?.overall ?? "…"}</Badge>}>
-          <ul className="space-y-2 text-sm">
-            {w && ([["CEX feed", w.feeds.cex], ["XRPL feed", w.feeds.dex]] as const).map(([n, f]) => (
-              <li key={n} className="flex items-start justify-between gap-2">
-                <span className="text-slate-300">{n}</span>
-                <span className="text-right"><Badge t={f.level}>{f.code}</Badge><div className="mt-0.5 max-w-[16rem] text-xs text-slate-500">{f.detail}</div></span>
-              </li>
-            ))}
-            {w?.organs.map((o: S) => (
-              <li key={o.id} className="flex items-start justify-between gap-2">
-                <span className="text-slate-300">{o.name}</span>
-                <span className="text-right"><Badge t={o.level}>{o.level}</Badge><div className="mt-0.5 max-w-[16rem] text-xs text-slate-500">{o.detail}</div></span>
-              </li>
-            ))}
-            <li className="flex justify-between"><span className="text-slate-300">Database</span><Badge t={w?.db ?? "warn"}>{w?.db ?? "…"}</Badge></li>
-            <li className="flex justify-between"><span className="text-slate-300">Phone push (ntfy)</span><Badge t={s.push.ntfy ? "ok" : "mute"}>{s.push.ntfy ? "on" : "off"}</Badge></li>
-          </ul>
-        </Card>
+        <div className={panelSpacing}>
+          {display.visible.market && (
+            <section className="space-y-3">
+              <div>
+                <h2 className="text-xs font-black uppercase tracking-[0.2em] text-cyan-300">Market</h2>
+                <p className="mt-1 text-xs text-slate-600">Radar context, feed health, and risk limits.</p>
+              </div>
+              <div className="grid gap-3 xl:grid-cols-3">
+                <Panel title="Radar" status={<Badge tone={radar?.status === "live" ? "ok" : "warn"}>{radar?.status ?? "starting"}</Badge>} compact={display.compact}>
+                  <div className={`grid grid-cols-2 ${display.compact ? "gap-3" : "gap-5"}`}>
+                    <Metric label="BTC / CEX" value={fmt(radar?.prices?.btc, 0)} detail={radar?.moves ? `${fmt(radar.moves.btcBps, 1)} bps` : "collecting"} />
+                    <Metric label="XRP / CEX" value={fmt(radar?.prices?.xrp, 4)} detail={radar?.moves ? `${fmt(radar.moves.xrpBps, 1)} bps` : "collecting"} />
+                    <Metric label="XRP / DEX" value={fmt(radar?.prices?.dex, 4)} detail={radar?.moves ? `${fmt(radar.moves.dexBps, 1)} bps` : "collecting"} />
+                    <Metric label="DEX spread" value={radar?.prices?.dexSpreadBps == null ? "—" : `${fmt(radar.prices.dexSpreadBps, 1)} bps`} />
+                  </div>
+                  <div className="mt-4 flex flex-wrap gap-2 text-xs text-slate-500">
+                    <span>OOS samples: {radar?.edge?.n ?? 0}</span><span>·</span><span>pending: {radar?.pending ?? 0}</span>
+                    <span>·</span><span>verdict: {radar?.edge?.verdict?.replace("_", " ") ?? "—"}</span>
+                  </div>
+                  {radar?.edge?.reason && <p className="mt-2 text-xs leading-relaxed text-slate-500">{radar.edge.reason}</p>}
+                </Panel>
 
-        <Card title="Risk guardrails" right={<Badge t="mute">read-only</Badge>}>
-          <div className="space-y-3">
-            <Bar label="Trades this hour" used={risk.usage.tradesLastHour} max={risk.limits.maxTradesPerHour} unit="" />
-            <Bar label="XRP last 24h" used={risk.usage.xrpLast24h} max={risk.limits.maxDailyXrp} unit="XRP" />
-            <dl className="grid grid-cols-2 gap-2 pt-1 text-xs text-slate-400">
-              <div>Max / trade: <b className="text-slate-200">{risk.limits.maxTradeXrp} XRP</b></div>
-              <div>Min free reserve: <b className="text-slate-200">{risk.limits.minFreeReserveXrp} XRP</b></div>
-              <div>Max slippage: <b className="text-slate-200">{risk.limits.maxSlippageBps} bps</b></div>
-              <div>Max quote age: <b className="text-slate-200">{risk.limits.maxQuoteAgeS}s</b></div>
-              <div className="col-span-2">Mainnet: <b className="text-slate-200">{risk.mainnetAllowedByHost ? "enabled by host (still needs per-trade confirm)" : "locked"}</b></div>
-            </dl>
-          </div>
-        </Card>
-        </div>
-      </section>
-
-      <section className="space-y-3">
-        <div>
-          <h2 className="text-lg font-semibold text-white">Read-only organs</h2>
-          <p className="text-sm text-slate-500">Current snapshots from the existing state API.</p>
-        </div>
-        <div className="grid gap-4 lg:grid-cols-2">
-          <Card title="Portfolio" right={<Badge t={modules.portfolio ? "ok" : "mute"}>{modules.portfolio ? "snapshot" : "no snapshot"}</Badge>}>
-            {modules.portfolio ? (
-              <>
-                <div className="grid grid-cols-2 gap-3">
-                  <Stat label="Watched accounts" value={modules.portfolio.aggregate?.blended?.accounts ?? modules.portfolio.accounts?.length ?? 0} />
-                  <Stat label="Total XRP" value={fmt(modules.portfolio.aggregate?.blended?.totalXrp, 4)} />
-                  <Stat label="Watch XRP" value={fmt(modules.portfolio.aggregate?.watch?.totalXrp, 4)} />
-                  <Stat label="Slot XRP" value={fmt(modules.portfolio.aggregate?.slots?.totalXrp, 4)} />
-                  <Stat label="Free XRP" value={fmt(modules.portfolio.aggregate?.blended?.freeXrp, 4)} />
-                  <Stat label="Locked reserve" value={fmt(modules.portfolio.aggregate?.blended?.lockedReserveXrp, 4)} />
-                </div>
-                {modules.portfolio.accounts?.length > 0 && (
-                  <ul className="mt-4 divide-y divide-white/5 rounded-xl border border-white/5 px-3">
-                    {modules.portfolio.accounts.map((account: S) => (
-                      <li key={`${account.network}:${account.address}`} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-                        <div className="min-w-0">
-                          <div className="font-medium text-slate-200">{account.label || "Unlabeled account"} <span className="font-normal text-slate-500">· {account.network}</span></div>
-                          <div className="truncate text-xs text-slate-600">{account.address}</div>
-                        </div>
-                        <div className="text-right">
-                          <Badge t={account.status === "ok" ? "ok" : account.status === "error" || account.status === "stale" ? "warn" : "mute"}>{account.status}</Badge>
-                          <div className="mt-1 text-xs tabular-nums text-slate-400">{fmt(account.totalXrp, 4)} XRP</div>
-                        </div>
-                        {account.error && <p className="w-full text-xs text-amber-300">{account.error}</p>}
-                      </li>
-                    ))}
+                <Panel title="Watchdog" status={<Badge tone={watchdog?.overall === "ok" ? "ok" : "warn"}>{watchdog?.overall ?? "starting"}</Badge>} compact={display.compact}>
+                  <ul className={display.compact ? "space-y-2" : "space-y-3"}>
+                    {watchdog?.feeds && (["cex", "dex"] as const).map((key) => {
+                      const feed = watchdog.feeds[key];
+                      return (
+                        <li key={key} className="flex items-start justify-between gap-3">
+                          <span className="text-sm text-slate-300">{key === "cex" ? "CEX feed" : "XRPL feed"}</span>
+                          <span className="text-right"><Badge tone={feed.level === "ok" ? "ok" : feed.level === "down" ? "down" : "warn"}>{feed.code}</Badge><span className="mt-1 block max-w-56 text-xs text-slate-500">{feed.detail}</span></span>
+                        </li>
+                      );
+                    })}
+                    <li className="flex justify-between text-sm"><span className="text-slate-400">Database</span><Badge tone={watchdog?.db === "ok" ? "ok" : "warn"}>{watchdog?.db ?? "—"}</Badge></li>
+                    <li className="flex justify-between text-sm"><span className="text-slate-400">Push alerts</span><span className="text-slate-300">{snapshot.push?.ntfy ? "on" : "off"}</span></li>
                   </ul>
-                )}
-                {modules.portfolio.note && <p className="mt-3 text-xs text-slate-500">{modules.portfolio.note}</p>}
-                {modules.portfolio.aggregate?.missingAccounts?.length > 0 && <p className="mt-2 text-xs text-amber-300">Unavailable accounts: {modules.portfolio.aggregate.missingAccounts.join(", ")}</p>}
-                <p className="mt-2 text-xs text-slate-500">{modules.portfolio.aggregate?.byAsset?.length ?? 0} asset groups · as of {ago(modules.portfolio.ts, now)} ago</p>
-              </>
-            ) : <p className="text-sm text-slate-500">No portfolio snapshot is available.</p>}
-          </Card>
+                </Panel>
 
-          <Card title="Scanner" right={<Badge t={modules.scanner ? "info" : "mute"}>{modules.scanner?.ranked?.length ?? 0} ranked</Badge>}>
-            {modules.scanner?.ranked?.length ? (
-              <ul className="space-y-2 text-sm">
-                {modules.scanner.ranked.slice(0, 5).map((row: S) => (
-                  <li key={row.key} className="flex items-start justify-between gap-3">
-                    <span className="text-slate-200">{row.rank}. {row.label}</span>
-                    <span className="text-right text-xs text-slate-400">score {fmt(row.score, 4)} · spread {row.spreadBps == null ? "—" : `${fmt(row.spreadBps, 1)} bps`}{row.flag ? ` · ${row.flag}` : ""}</span>
-                  </li>
-                ))}
-              </ul>
-            ) : <p className="text-sm text-slate-500">{modules.scanner?.note ?? "No scanner snapshot is available."}</p>}
-            {modules.scanner?.asOf && <p className="mt-2 text-xs text-slate-600">As of {ago(modules.scanner.asOf, now)} ago</p>}
-          </Card>
+                <Panel title="Risk" status={<Badge>read-only</Badge>} compact={display.compact}>
+                  <div className="grid grid-cols-2 gap-4">
+                    <Metric label="Used this hour" value={fmt(risk?.usage?.tradesLastHour, 0)} detail={`limit ${fmt(risk?.limits?.maxTradesPerHour, 0)}`} />
+                    <Metric label="Daily XRP" value={fmt(risk?.usage?.xrpLast24h, 2)} detail={`limit ${fmt(risk?.limits?.maxDailyXrp, 2)} XRP`} />
+                    <Metric label="Per-action cap" value={`${fmt(risk?.limits?.maxTradeXrp, 2)} XRP`} />
+                    <Metric label="Free reserve" value={`${fmt(risk?.limits?.minFreeReserveXrp, 2)} XRP`} />
+                  </div>
+                  <p className="mt-4 border-t border-slate-800 pt-3 text-xs text-slate-500">Execution mode: {risk?.executionMode?.replace("_", " ") ?? "dry-run"} · mainnet {risk?.mainnetAllowedByHost ? "host-enabled" : "locked"}</p>
+                </Panel>
+              </div>
+            </section>
+          )}
 
-          <Card title="Learner" right={<Badge t={modules.learner?.gateOpen ? "ok" : "mute"}>{modules.learner?.gateOpen ? "gate open" : "gate closed"}</Badge>}>
-            {modules.learner ? (
-              <>
-                <div className="grid grid-cols-2 gap-3">
-                  <Stat label="Active model" value={modules.learner.active ? `v${modules.learner.active.version}` : "none"} />
-                  <Stat label="Status" value={modules.learner.status ?? "—"} />
-                  <Stat label="Labelled" value={modules.learner.data?.labelled ?? 0} />
-                  <Stat label="Unresolved" value={modules.learner.data?.unresolved ?? 0} />
+          {display.visible.portfolio && (
+            <Panel title="Portfolio" description="Watch-only accounts and blended balances." status={<Badge tone={modules.portfolio ? "info" : "mute"}>{modules.portfolio ? `${modules.portfolio.accounts?.length ?? 0} accounts` : "no snapshot"}</Badge>} compact={display.compact}>
+              {modules.portfolio ? (
+                <>
+                  <div className={`grid grid-cols-2 gap-4 md:grid-cols-4 ${display.compact ? "" : "xl:grid-cols-6"}`}>
+                    <Metric label="Total XRP" value={fmt(modules.portfolio.aggregate?.blended?.totalXrp, 4)} />
+                    <Metric label="Free XRP" value={fmt(modules.portfolio.aggregate?.blended?.freeXrp, 4)} />
+                    <Metric label="Watch total" value={fmt(modules.portfolio.aggregate?.watch?.totalXrp, 4)} />
+                    <Metric label="Slot total" value={fmt(modules.portfolio.aggregate?.slots?.totalXrp, 4)} />
+                    <Metric label="Locked reserve" value={fmt(modules.portfolio.aggregate?.blended?.lockedReserveXrp, 4)} />
+                    <Metric label="Unpriced assets" value={modules.portfolio.aggregate?.blended?.unpricedCount ?? 0} />
+                  </div>
+                  {modules.portfolio.accounts?.length ? (
+                    <div className="mt-4 overflow-x-auto rounded-xl border border-slate-800">
+                      <table className="w-full min-w-[600px] text-left text-xs">
+                        <thead className="bg-slate-900/80 text-[10px] uppercase tracking-wider text-slate-500">
+                          <tr><th className="px-3 py-2">Account</th><th className="px-3 py-2">Network</th><th className="px-3 py-2">Type</th><th className="px-3 py-2">Status</th><th className="px-3 py-2 text-right">Total XRP</th><th className="px-3 py-2 text-right">Free XRP</th></tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-800">
+                          {modules.portfolio.accounts.map((account: S) => (
+                            <tr key={`${account.network}:${account.address}`} className="text-slate-300">
+                              <td className="px-3 py-3"><div className="font-medium text-slate-100">{account.label || "Unlabeled"}</div><div className="mt-1 max-w-xs truncate text-[10px] text-slate-600">{account.address}</div>{account.error && <div className="mt-1 text-amber-300">{account.error}</div>}</td>
+                              <td className="px-3 py-3">{account.network}</td><td className="px-3 py-3">{account.kind}</td>
+                              <td className="px-3 py-3"><Badge tone={account.status === "ok" ? "ok" : account.status === "error" || account.status === "stale" ? "warn" : "mute"}>{account.status}</Badge></td>
+                              <td className="px-3 py-3 text-right tabular-nums">{fmt(account.totalXrp, 4)}</td><td className="px-3 py-3 text-right tabular-nums">{fmt(account.freeXrp, 4)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : <p className="mt-4 rounded-lg border border-slate-800 bg-slate-900/40 p-3 text-sm text-slate-500">No watched account data is available.</p>}
+                  {modules.portfolio.note && <p className="mt-3 text-xs text-amber-200">{modules.portfolio.note}</p>}
+                  {modules.portfolio.aggregate?.missingAccounts?.length > 0 && <p className="mt-2 text-xs text-amber-200">Unavailable accounts: {modules.portfolio.aggregate.missingAccounts.join(", ")}</p>}
+                  <p className="mt-3 text-[10px] text-slate-600">Updated {ago(modules.portfolio.ts, now)} · {modules.portfolio.aggregate?.byAsset?.length ?? 0} asset groups</p>
+                </>
+              ) : <p className="text-sm text-slate-500">No portfolio snapshot is available.</p>}
+            </Panel>
+          )}
+
+          {display.visible.scanner && (
+            <Panel title="Scanner" description="Ranked public-market candidates; informational scores only." status={<Badge tone="info">{modules.scanner?.ranked?.length ?? 0} ranked</Badge>} compact={display.compact}>
+              {modules.scanner?.ranked?.length ? (
+                <div className="overflow-x-auto rounded-xl border border-slate-800">
+                  <table className="w-full min-w-[560px] text-left text-xs">
+                    <thead className="bg-slate-900/80 text-[10px] uppercase tracking-wider text-slate-500"><tr><th className="px-3 py-2">Rank</th><th className="px-3 py-2">Market</th><th className="px-3 py-2 text-right">Score</th><th className="px-3 py-2 text-right">Spread</th><th className="px-3 py-2 text-right">Depth XRP</th><th className="px-3 py-2">Flag</th></tr></thead>
+                    <tbody className="divide-y divide-slate-800">{modules.scanner.ranked.slice(0, 10).map((row: S) => (
+                      <tr key={row.key} className="text-slate-300"><td className="px-3 py-3 text-slate-500">{row.rank}</td><td className="px-3 py-3 font-medium text-slate-100">{row.label}</td><td className="px-3 py-3 text-right tabular-nums">{fmt(row.score, 4)}</td><td className="px-3 py-3 text-right tabular-nums">{row.spreadBps == null ? "—" : `${fmt(row.spreadBps, 1)} bps`}</td><td className="px-3 py-3 text-right tabular-nums">{fmt(row.depthXrp, 1)}</td><td className="px-3 py-3 text-slate-500">{row.flag ?? "—"}</td></tr>
+                    ))}</tbody>
+                  </table>
                 </div>
-                <p className="mt-3 text-xs text-slate-500">{modules.learner.data?.lastTrainNote ?? "No learner status available."}</p>
-              </>
-            ) : <p className="text-sm text-slate-500">No learner snapshot is available.</p>}
-          </Card>
+              ) : <p className="text-sm text-slate-500">{modules.scanner?.note ?? "No scanner snapshot is available."}</p>}
+              {modules.scanner?.asOf && <p className="mt-3 text-[10px] text-slate-600">As of {ago(modules.scanner.asOf, now)}</p>}
+            </Panel>
+          )}
 
-          <Card title="Briefing" right={<Badge t={modules.briefing ? "info" : "mute"}>{modules.briefing?.sources?.length ?? 0} sources</Badge>}>
-            {modules.briefing?.highlights?.length ? (
-              <ul className="space-y-2 text-sm">
-                {modules.briefing.highlights.map((item: S) => (
-                  <li key={`${item.source}:${item.title}`}>
-                    <div className="text-slate-200">{item.title}</div>
-                    <div className="text-xs text-slate-500">{item.detail}</div>
-                  </li>
-                ))}
-              </ul>
-            ) : <p className="text-sm text-slate-500">{modules.briefing?.note ?? "No briefing snapshot is available."}</p>}
-            {modules.briefing && <p className="mt-2 text-xs text-slate-600">Predictability: {modules.briefing.predictability?.state ?? "unavailable"}</p>}
-          </Card>
+          {display.visible.learner && (
+            <Panel title="Learner" description="Read-only model and observation status." status={<Badge tone={modules.learner?.gateOpen ? "ok" : "mute"}>{modules.learner?.gateOpen ? "gate open" : "gate closed"}</Badge>} compact={display.compact}>
+              {modules.learner ? (
+                <>
+                  <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+                    <Metric label="Active model" value={modules.learner.active ? `v${modules.learner.active.version}` : "none"} />
+                    <Metric label="Status" value={modules.learner.status ?? "—"} />
+                    <Metric label="Labelled" value={modules.learner.data?.labelled ?? 0} />
+                    <Metric label="Unresolved" value={modules.learner.data?.unresolved ?? 0} />
+                  </div>
+                  <p className="mt-4 text-xs leading-relaxed text-slate-500">{modules.learner.data?.lastTrainNote ?? "No learner status available."}</p>
+                </>
+              ) : <p className="text-sm text-slate-500">No learner snapshot is available.</p>}
+            </Panel>
+          )}
 
-          <Card title="Recipes catalog" right={<Badge t="mute">read-only</Badge>}>
-            {modules.recipes?.entries?.length ? (
-              <ul className="space-y-2 text-sm">
-                {modules.recipes.entries.map((entry: S) => (
-                  <li key={entry.id}>
-                    <div className="text-slate-200">{entry.title}</div>
-                    <div className="text-xs text-slate-500">{entry.description}</div>
-                    <div className="text-xs text-slate-600">Snapshot: {entry.source}</div>
-                  </li>
-                ))}
-              </ul>
-            ) : <p className="text-sm text-slate-500">No catalog entries are available.</p>}
-            <p className="mt-2 text-xs text-slate-600">Display only; entries cannot be armed or run.</p>
-          </Card>
+          {display.visible.briefing && (
+            <Panel title="Briefing" description="Summary of data already present in Sentinel state." status={<Badge>{modules.briefing?.sources?.length ?? 0} sources</Badge>} compact={display.compact}>
+              {modules.briefing?.highlights?.length ? (
+                <ul className="divide-y divide-slate-800">
+                  {modules.briefing.highlights.map((item: S) => <li key={`${item.source}:${item.title}`} className="py-3 first:pt-0 last:pb-0"><div className="text-sm font-medium text-slate-200">{item.title}</div><div className="mt-1 text-xs leading-relaxed text-slate-500">{item.detail}</div></li>)}
+                </ul>
+              ) : <p className="text-sm text-slate-500">{modules.briefing?.note ?? "No briefing snapshot is available."}</p>}
+              <p className="mt-3 text-[10px] text-slate-600">Predictability: {modules.briefing?.predictability?.state ?? "unavailable"}</p>
+            </Panel>
+          )}
 
-          <Card title="Autotrade status" right={<Badge t="mute">dry-run only</Badge>}>
-            <dl className="grid grid-cols-2 gap-3 text-sm">
-              <div>
-                <dd className="text-slate-300">{modules.autotrade?.status ?? "deferred"} · {modules.autotrade?.mode ?? "dry-run"}</dd>
-                {modules.autotrade?.note && <dd className="mt-1 text-xs text-slate-500">{modules.autotrade.note}</dd>}
-                <dd className="mt-2 text-xs text-slate-400">
-                  Market: {modules.autotrade?.plan?.market ?? "—"} · Score: {fmt(modules.autotrade?.plan?.score, 4)} · Spread: {modules.autotrade?.plan?.spreadBps == null ? "—" : `${fmt(modules.autotrade.plan.spreadBps, 1)} bps`}
-                </dd>
-                <dd className="mt-1 text-xs text-slate-500">{modules.autotrade?.plan?.reason ?? "No scanner row."}</dd>
-                <dd className="mt-1 text-xs font-medium text-slate-400">Action: {modules.autotrade?.plan?.action ?? "none"} · cannot send</dd>
+          {display.visible.recipes && (
+            <Panel title="Recipes" description="Static review catalog; display only." status={<Badge>catalog only</Badge>} compact={display.compact}>
+              {modules.recipes?.entries?.length ? <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{modules.recipes.entries.map((entry: S) => (
+                <article key={entry.id} className="rounded-xl border border-slate-800 bg-slate-900/30 p-3"><h3 className="text-sm font-semibold text-slate-200">{entry.title}</h3><p className="mt-1 text-xs leading-relaxed text-slate-500">{entry.description}</p><p className="mt-2 text-[10px] uppercase tracking-wider text-slate-600">Source: {entry.source}</p></article>
+              ))}</div> : <p className="text-sm text-slate-500">No catalog entries are available.</p>}
+              <p className="mt-3 text-[10px] text-slate-600">Catalog entries cannot be run or armed.</p>
+            </Panel>
+          )}
+
+          {display.visible.execution && (
+            <section className="space-y-3">
+              <div><h2 className="text-xs font-black uppercase tracking-[0.2em] text-amber-300">Execution status</h2><p className="mt-1 text-xs text-slate-600">Informational only. No order or signing controls are available.</p></div>
+              <div className="grid gap-3 lg:grid-cols-2">
+                <Panel title="Autotrade" description="Dry-run plan only · cannot send." status={<Badge tone="warn">dry-run · disabled</Badge>} compact={display.compact}>
+                  <p className="text-sm font-semibold text-slate-200">{modules.autotrade?.status ?? "deferred"} · {modules.autotrade?.mode ?? "dry-run"}</p>
+                  <div className="mt-3 grid grid-cols-2 gap-3 text-xs text-slate-400"><span>Market: {modules.autotrade?.plan?.market ?? "—"}</span><span>Score: {fmt(modules.autotrade?.plan?.score, 4)}</span><span>Spread: {modules.autotrade?.plan?.spreadBps == null ? "—" : `${fmt(modules.autotrade.plan.spreadBps, 1)} bps`}</span><span>Action: none</span></div>
+                  <p className="mt-3 text-xs leading-relaxed text-slate-500">{modules.autotrade?.plan?.reason ?? "No scanner row."}</p>
+                  {modules.autotrade?.note && <p className="mt-2 text-[10px] text-slate-600">{modules.autotrade.note}</p>}
+                </Panel>
+                <Panel title="Maker" description="Existing paper data may be displayed; placement is disabled." status={<Badge tone="warn">disabled</Badge>} compact={display.compact}>
+                  <p className="text-sm font-semibold text-slate-200">{modules.maker?.status ?? "disabled"} · {modules.maker?.mode ?? "paper-read-only"}</p>
+                  <div className="mt-3 grid grid-cols-2 gap-3 text-xs text-slate-400"><span>Paper fills: {modules.maker?.fills ?? 0}</span><span>Paper marks: {modules.maker?.marks ?? 0}</span></div>
+                  <p className="mt-3 text-xs leading-relaxed text-slate-500">{modules.maker?.note ?? "Maker placement is disabled."}</p>
+                </Panel>
               </div>
-            </dl>
-          </Card>
-          <Card title="Maker status" right={<Badge t="mute">disabled</Badge>}>
-            <dl className="grid grid-cols-2 gap-3 text-sm">
-              <div>
-                <dd className="text-slate-300">{modules.maker?.status ?? "disabled"} · {modules.maker?.mode ?? "paper-read-only"}</dd>
-                {modules.maker && (
-                  <dd className="mt-1 text-xs text-slate-500">
-                    Paper fills: {modules.maker.fills ?? 0} · marks: {modules.maker.marks ?? 0}
-                  </dd>
-                )}
-                <dd className="mt-1 text-xs text-slate-500">{modules.maker?.note ?? "Placement is disabled; only existing paper data is read."}</dd>
-              </div>
-            </dl>
-          </Card>
+            </section>
+          )}
         </div>
-      </section>
 
-      <section className="space-y-3">
-      <h2 className="text-lg font-semibold text-white">Activity and audit</h2>
-      <div className="grid gap-4 lg:grid-cols-2">
-      <Card title="Alerts" right={<span className="text-xs text-slate-500">{s.alerts.length} recent</span>}>
-        {s.alerts.length === 0 ? <p className="text-sm text-slate-500">No alerts yet. The radar stays quiet unless a CEX move leaves the DEX behind.</p> : (
-          <ul className="divide-y divide-white/5">
-            {s.alerts.map((a: S) => (
-              <li key={a.id} className="flex items-start gap-2 py-2">
-                <Badge t={a.severity === "critical" ? "down" : a.severity === "warn" ? "warn" : a.actionable ? "ok" : "mute"}>{a.kind === "lead_gap" ? (a.actionable ? "signal" : "shadow") : a.severity}</Badge>
-                <div className="min-w-0 flex-1">
-                  <div className="text-sm text-slate-200">{a.title}</div>
-                  <div className="text-xs text-slate-500">{a.body}</div>
-                </div>
-                <span className="shrink-0 text-xs text-slate-600">{ago(a.ts, now)}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
-
-      <Card title="Gateway audit log (append-only)">
-        {s.audit.length === 0 ? <p className="text-sm text-slate-500">No gateway decisions yet.</p> : (
-          <ul className="divide-y divide-white/5 text-sm">
-            {s.audit.map((a: S) => (
-              <li key={a.id} className="flex items-center justify-between gap-2 py-1.5">
-                <span className="flex items-center gap-2"><Badge t={a.event === "blocked" || a.event === "kill_engaged" ? "warn" : a.event === "failed" ? "down" : "info"}>{a.event}</Badge><span className="text-slate-400">{a.network} · {fmt(a.xrp, 2)} XRP</span></span>
-                <span className="text-xs text-slate-600">{ago(a.ts, now)}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
+        <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-900 pt-4 text-[10px] text-slate-600">
+          <span>Hub up {ago(snapshot.hub?.startedAt, now)} · organs: {snapshot.hub?.organs?.map((organ: S) => organ.id).join(", ") ?? "—"}</span>
+          <span>Refreshing every 3 seconds · display preferences stored locally</span>
+        </footer>
       </div>
-      </section>
-
-      <footer className="flex flex-wrap items-center justify-between gap-2 pt-2">
-        <span className="text-xs text-slate-600">Hub up {ago(s.hub.startedAt, now)} · organs: {s.hub.organs.map((o: S) => o.id).join(", ")}</span>
-        <div className="flex gap-2">
-          {authMode === "token" && !risk.kill.engaged && <button onClick={kill} className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-1.5 text-sm text-rose-300">Engage kill switch</button>}
-          {authMode === "token" && <button onClick={logout} className="rounded-lg border border-white/10 px-3 py-1.5 text-sm text-slate-400">Log out</button>}
-        </div>
-      </footer>
     </main>
   );
 }
